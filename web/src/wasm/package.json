@@ -1,0 +1,16 @@
+{
+  "name": "sim-engine",
+  "type": "module",
+  "description": "Rust WebAssembly real-time simulation engine for Initial Automation LAB Conveyor Station",
+  "version": "0.1.0",
+  "files": [
+    "sim_engine_bg.wasm",
+    "sim_engine.js",
+    "sim_engine.d.ts"
+  ],
+  "main": "sim_engine.js",
+  "types": "sim_engine.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
