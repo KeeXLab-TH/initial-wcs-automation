@@ -289,7 +289,10 @@ export default function App() {
   const [plcModalOpen, setPlcModalOpen] = useState(false);
   const [plcConfig, setPlcConfig] = useState(() => loadPlcConfig());
 
-  // Live 2-way sync of Web PLC Fleet -> local Initial_Gateways.exe + 4s Heartbeat
+  // Live 2-way sync of Web PLC Fleet -> local Initial_Gateways.exe + Real-time Auto-Reconnect Heartbeat
+  const plcConfigRef = useRef(plcConfig);
+  plcConfigRef.current = plcConfig;
+
   useEffect(() => {
     if (!authUser) return;
     syncFleetToGateway(plcConfig.plcs, plcConfig.gatewayUrl);
@@ -297,12 +300,25 @@ export default function App() {
 
   useEffect(() => {
     if (!authUser) return;
-    pingGatewayHeartbeat(plcConfig.gatewayUrl);
-    const id = setInterval(() => {
-      pingGatewayHeartbeat(plcConfig.gatewayUrl);
-    }, 4000);
-    return () => clearInterval(id);
-  }, [authUser, plcConfig.gatewayUrl]);
+    let wasOnline = false;
+    const beat = async () => {
+      const cfg = plcConfigRef.current;
+      const res = await pingGatewayHeartbeat(cfg.gatewayUrl);
+      if (res.connected && !wasOnline) {
+        // Gateway .exe just came online -> push full PLC fleet immediately!
+        syncFleetToGateway(cfg.plcs, cfg.gatewayUrl);
+      }
+      wasOnline = !!res.connected;
+    };
+    beat();
+    const id = setInterval(beat, 2500);
+    const onFocus = () => beat();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [authUser]);
   const [plcSyncMode, setPlcSyncMode] = useState('sim_to_plc');
   const [plcSyncStatus, setPlcSyncStatus] = useState({ state: 'idle', latencyMs: null, err: '' });
   const lastPlcSentRef = useRef({});

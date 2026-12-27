@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Cpu,
   Plus,
@@ -30,6 +30,7 @@ import {
   createDefaultPlcConfig,
   readLiveIoValue,
   syncFleetToGateway,
+  pingGatewayHeartbeat,
 } from '../plcConfig.js';
 import PlcTestIoPanel from './PlcTestIoPanel.jsx';
 
@@ -54,6 +55,10 @@ export default function PlcConfigModal({
   const [netAdapters, setNetAdapters] = useState([]);
   const [netLoading, setNetLoading] = useState(false);
   const [gwAppOnline, setGwAppOnline] = useState(false);
+  const gwOnlineRef = useRef(false);
+  const lastGwVersionRef = useRef(0);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   // Real PLC Live Read & Force state for the Mapping tab
   const [plcLiveMap, setPlcLiveMap] = useState({}); // { [plcAddress]: number }
   const [plcPollOn, setPlcPollOn] = useState(false);
@@ -84,16 +89,18 @@ export default function PlcConfigModal({
   };
 
   // Auto-ping all enabled PLCs so every card immediately shows live Online (ms) / Offline status!
-  const probeAllPlcs = async (plcsList, localIpOverride, gwUrl) => {
+  const probeAllPlcs = async (plcsList, localIpOverride, gwUrl, { silent = false } = {}) => {
     const enabled = (plcsList || []).filter((p) => p.enabled && p.ip);
     if (enabled.length === 0) return;
-    setTestState((prev) => {
-      const next = { ...prev };
-      for (const p of enabled) {
-        next[p.id] = { status: 'testing', msg: 'กำลังตรวจสอบการเชื่อมต่อ...', latencyMs: null };
-      }
-      return next;
-    });
+    if (!silent) {
+      setTestState((prev) => {
+        const next = { ...prev };
+        for (const p of enabled) {
+          next[p.id] = { status: 'testing', msg: 'กำลังตรวจสอบการเชื่อมต่อ...', latencyMs: null };
+        }
+        return next;
+      });
+    }
     await Promise.all(
       enabled.map(async (plc) => {
         try {
@@ -162,8 +169,80 @@ export default function PlcConfigModal({
   // Auto-push draft PLC list changes to Initial_Gateways.exe immediately
   useEffect(() => {
     if (!open) return;
-    syncFleetToGateway(draft.plcs, draft.gatewayUrl).then((r) => setGwAppOnline(!!r.connected));
+    syncFleetToGateway(draft.plcs, draft.gatewayUrl).then((r) => {
+      gwOnlineRef.current = !!r.connected;
+      setGwAppOnline(!!r.connected);
+      if (r.version) lastGwVersionRef.current = r.version;
+    });
   }, [open, draft.plcs, draft.gatewayUrl]);
+
+  // Real-time Auto-Discovery & Live Reconnect (zero manual refresh needed!)
+  // - Detects Initial_Gateways.exe launching or closing within 2s (and instantly on window focus)
+  // - Auto-pushes PLC fleet, refreshes PC Ethernet NICs, and live-probes all PLCs when Gateway comes online
+  // - Silently refreshes PLC online/ms status every 6s on the Device Hub
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    let tickCount = 0;
+
+    const checkGatewayLive = async () => {
+      const cur = draftRef.current;
+      const res = await pingGatewayHeartbeat(cur.gatewayUrl);
+      if (!alive) return;
+
+      const wasOnline = gwOnlineRef.current;
+      const nowOnline = !!res.connected;
+      gwOnlineRef.current = nowOnline;
+      setGwAppOnline(nowOnline);
+
+      if (!wasOnline && nowOnline) {
+        // Gateway .exe just launched! Sync fleet + scan NICs + probe PLCs immediately
+        const synced = await syncFleetToGateway(cur.plcs, cur.gatewayUrl);
+        if (synced.version) lastGwVersionRef.current = synced.version;
+        fetchLocalAdapters();
+        probeAllPlcs(cur.plcs, cur.localIp, cur.gatewayUrl, { silent: false });
+      } else if (wasOnline && !nowOnline) {
+        // Gateway .exe was closed -> immediately mark PLCs offline
+        setTestState((prev) => {
+          const next = { ...prev };
+          for (const p of cur.plcs) {
+            next[p.id] = { status: 'offline', latencyMs: null, msg: 'ออฟไลน์ · ไม่พบ Initial Gateways' };
+          }
+          return next;
+        });
+      } else if (nowOnline) {
+        // 2-way sync: if user added/edited a PLC inside Initial_Gateways.exe, pull it live!
+        if (res.version && lastGwVersionRef.current && res.version > lastGwVersionRef.current && Array.isArray(res.plcs) && res.plcs.length > 0) {
+          lastGwVersionRef.current = res.version;
+          setDraft((prev) => {
+            const updated = { ...prev, plcs: res.plcs };
+            onSaveConfig(updated);
+            return updated;
+          });
+          probeAllPlcs(res.plcs, cur.localIp, cur.gatewayUrl, { silent: true });
+        } else {
+          if (res.version) lastGwVersionRef.current = res.version;
+          tickCount += 1;
+          if (tickCount % 3 === 0) {
+            // Silent live PLC health check every 6s (updates latency ms & cable plug/unplug)
+            probeAllPlcs(cur.plcs, cur.localIp, cur.gatewayUrl, { silent: true });
+          }
+        }
+      }
+    };
+
+    const intervalId = setInterval(checkGatewayLive, 2000);
+    const onFocus = () => {
+      checkGatewayLive();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      alive = false;
+      clearInterval(intervalId);
+      window.removeEventListener('focus', onFocus);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   // ESC to close
   useEffect(() => {
