@@ -1,0 +1,144 @@
+{
+  "source": "Conveyor_Station.STEP",
+  "glbSizeMB": 13.69,
+  "nodeCount": 5,
+  "meshCount": 4,
+  "materialCount": 34,
+  "totalTriangles": 415913,
+  "globalBounds": {
+    "min": [
+      -0.355,
+      0.9596,
+      0.3633
+    ],
+    "max": [
+      0.3577,
+      1.3631,
+      0.6974
+    ],
+    "size": [
+      0.7127,
+      0.4035,
+      0.3342
+    ],
+    "center": [
+      0.0013,
+      1.1614,
+      0.5304
+    ]
+  },
+  "nodes": [
+    {
+      "index": 0,
+      "name": "Conveyor_Station",
+      "mesh": null,
+      "children": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "translation": null,
+      "rotation": null,
+      "scale": null
+    },
+    {
+      "index": 1,
+      "name": "NAUO1",
+      "mesh": 0,
+      "children": [],
+      "translation": null,
+      "rotation": null,
+      "scale": null
+    },
+    {
+      "index": 2,
+      "name": "NAUO2",
+      "mesh": 1,
+      "children": [],
+      "translation": null,
+      "rotation": null,
+      "scale": null
+    },
+    {
+      "index": 3,
+      "name": "NAUO3",
+      "mesh": 2,
+      "children": [],
+      "translation": null,
+      "rotation": null,
+      "scale": null
+    },
+    {
+      "index": 4,
+      "name": "NAUO4",
+      "mesh": 3,
+      "children": [],
+      "translation": null,
+      "rotation": null,
+      "scale": null
+    }
+  ],
+  "meshes": [
+    {
+      "meshIndex": 0,
+      "name": "02_Valve_Regulator_17898",
+      "triangles": 46995,
+      "min": [
+        -0.3401,
+        1.0329,
+        0.3854
+      ],
+      "max": [
+        -0.2712,
+        1.1121,
+        0.5419
+      ]
+    },
+    {
+      "meshIndex": 1,
+      "name": "03_Magazine_Module_23197",
+      "triangles": 113014,
+      "min": [
+        -0.2573,
+        0.9596,
+        0.3856
+      ],
+      "max": [
+        -0.1079,
+        1.2289,
+        0.6974
+      ]
+    },
+    {
+      "meshIndex": 2,
+      "name": "04_Conveyor_Module_7196",
+      "triangles": 187678,
+      "min": [
+        -0.355,
+        1.1871,
+        0.3874
+      ],
+      "max": [
+        0.0322,
+        1.3631,
+        0.6037
+      ]
+    },
+    {
+      "meshIndex": 3,
+      "name": "05_Profile_Plate_27595",
+      "triangles": 68226,
+      "min": [
+        -0.3432,
+        0.9858,
+        0.3633
+      ],
+      "max": [
+        0.3577,
+        1.3375,
+        0.3973
+      ]
+    }
+  ]
+}

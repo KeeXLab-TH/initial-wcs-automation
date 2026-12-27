@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="th" translate="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="google" content="notranslate" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Initial Gateways — Industrial PLC Runtime</title>
+  <link rel="icon" type="image/png" href="/app-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --navy: #0f2d5c;
+      --navy-deep: #0b1f42;
+      --blue: #1b8ff5;
+      --blue-dark: #1070cb;
+      --orange: #fb9020;
+      --green: #16a34a;
+      --red: #dc2626;
+      --bg: #f4f7fc;
+      --card: #ffffff;
+      --border: #e2e8f2;
+      --text: #0f2342;
+      --muted: #64748b;
+      --font: 'Plus Jakarta Sans', 'Noto Sans Thai', 'Segoe UI', system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      font-family: var(--font);
+      color: var(--text);
+      background: var(--bg);
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font-family: var(--font); }
+    input { user-select: text; }
+
+    .app {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* ── Left Native App Sidebar ── */
+    .sidebar {
+      width: 236px;
+      flex-shrink: 0;
+      background: linear-gradient(180deg, #0d254d 0%, #091a38 100%);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px 14px;
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 4px 6px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      margin-bottom: 14px;
+    }
+    .brand img {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+    .brand-title span { color: #5eb5ff; }
+    .brand-meta {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 3px;
+      font-size: 10.5px;
+      color: rgba(255, 255, 255, 0.65);
+      font-weight: 600;
+    }
+    .admin-pill {
+      background: rgba(251, 144, 32, 0.2);
+      color: #ffb866;
+      border: 1px solid rgba(251, 144, 32, 0.35);
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 800;
+    }
+
+    .nav {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+    .nav-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: rgba(255, 255, 255, 0.42);
+      padding: 6px 10px 4px;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.76);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.14s ease;
+    }
+    .nav-item svg { width: 17px; height: 17px; flex-shrink: 0; opacity: 0.85; }
+    .nav-item:hover {
+      background: rgba(255, 255, 255, 0.07);
+      color: #ffffff;
+    }
+    .nav-item.active {
+      background: linear-gradient(135deg, rgba(27, 143, 245, 0.28), rgba(27, 143, 245, 0.14));
+      border-color: rgba(94, 181, 255, 0.35);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    }
+    .nav-item.active svg { opacity: 1; color: #5eb5ff; }
+    .nav-badge {
+      margin-left: auto;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      color: rgba(255, 255, 255, 0.85);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Sidebar Footer */
+    .sidebar-foot {
+      margin-top: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .svc-box {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 10px;
+      padding: 10px 11px;
+    }
+    .svc-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #86efac;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .svc-sub {
+      margin-top: 4px;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.58);
+      font-variant-numeric: tabular-nums;
+    }
+    .btn-exit {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      background: rgba(220, 38, 38, 0.16);
+      color: #fca5a5;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.14s;
+    }
+    .btn-exit:hover {
+      background: rgba(220, 38, 38, 0.32);
+      color: #ffffff;
+    }
+
+    /* ── Main Content Area ── */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 95% 5%, rgba(27, 143, 245, 0.08), transparent 36%),
+        radial-gradient(circle at 10% 95%, rgba(251, 144, 32, 0.06), transparent 34%),
+        radial-gradient(#cbd5e1 0.75px, transparent 0.75px);
+      background-size: 100% 100%, 100% 100%, 22px 22px;
+    }
+
+    .topbar {
+      height: 58px;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar-left h1 {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--navy);
+      letter-spacing: -0.015em;
+    }
+    .topbar-left p {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .plc-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      color: #475569;
+      font-variant-numeric: tabular-nums;
+    }
+    .plc-pill.online {
+      background: #ecfdf5;
+      border-color: #bbf7d0;
+      color: #15803d;
+    }
+    .plc-pill.offline {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #b91c1c;
+    }
+    .plc-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+    .plc-pill.online .plc-dot { background: #16a34a; }
+    .plc-pill.offline .plc-dot { background: #dc2626; }
+
+    .workspace {
+      flex: 1;
+      padding: 16px 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .view {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+      min-height: 0;
+    }
+    .view.active { display: flex; }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 15px;
+      box-shadow: 0 2px 8px rgba(15, 45, 92, 0.035);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .kpi-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .kpi-val {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--navy);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+    .kpi-sub {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--blue);
+    }
+    .kpi-sub.ok { color: var(--green); }
+
+    /* Split Cards */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 15px 17px;
+      box-shadow: 0 2px 10px rgba(15, 45, 92, 0.04);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .card-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+    .card-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .card-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      background: #f1f5f9;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    /* Form Controls */
+    .form-row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+    .field {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .field.sm { flex: 0 0 88px; }
+    .field label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .field input {
+      width: 100%;
+      height: 36px;
+      padding: 0 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--navy);
+      background: #f8fafc;
+      outline: none;
+      font-variant-numeric: tabular-nums;
+      transition: border-color 0.14s, background 0.14s;
+    }
+    .field input:focus {
+      border-color: var(--blue);
+      background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(27, 143, 245, 0.14);
+    }
+
+    .btn {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: all 0.14s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #1b8ff5, #0e6fd1);
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(27, 143, 245, 0.25);
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-ghost {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+      color: var(--navy);
+    }
+    .btn-ghost:hover { background: #eef4ff; border-color: #93c5fd; }
+    .btn-sm { height: 28px; padding: 0 10px; font-size: 11.5px; border-radius: 8px; }
+
+    .toast {
+      margin-top: 10px;
+      padding: 8px 11px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      display: none;
+    }
+    .toast.ok { display: block; background: #ecfdf5; color: #15803d; border: 1px solid #bbf7d0; }
+    .toast.err { display: block; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+
+    /* NICs */
+    .nic-list { display: flex; flex-direction: column; gap: 7px; }
+    .nic-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 11px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+    }
+    .nic-name { font-size: 12.5px; font-weight: 700; color: var(--navy); }
+    .nic-ip { font-size: 12.5px; font-weight: 800; color: var(--blue); font-variant-numeric: tabular-nums; }
+
+    .drivers {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+    }
+    .drv {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 7px;
+      background: #eff6ff;
+      color: #1e40af;
+      border: 1px solid #dbeafe;
+    }
+
+    /* Quick Output Buttons */
+    .io-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    .io-btn {
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.14s;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .io-btn:hover { border-color: var(--blue); background: #eff6ff; }
+    .io-btn.on {
+      background: linear-gradient(135deg, #1b8ff5, #1070cb);
+      border-color: #0e6fd1;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(27, 143, 245, 0.28);
+    }
+    .io-addr { font-size: 13px; font-weight: 800; }
+    .io-desc { font-size: 11px; opacity: 0.78; font-weight: 600; }
+    .io-state {
+      margin-top: 4px;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      width: fit-content;
+      background: rgba(15, 45, 92, 0.08);
+    }
+    .io-btn.on .io-state { background: rgba(255, 255, 255, 0.24); color: #ffffff; }
+
+    /* Live Log Box */
+    .log-card { flex: 1; min-height: 0; }
+    .log-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding-right: 4px;
+    }
+    .log-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 11px;
+      border-radius: 9px;
+      font-size: 12px;
+      background: #f8fafc;
+      border-left: 3px solid var(--blue);
+    }
+    .log-row.err { background: #fef2f2; border-left-color: var(--red); color: #991b1b; }
+    .log-ts { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
+    .log-ms { font-weight: 800; color: var(--green); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    .footbar {
+      height: 30px;
+      flex-shrink: 0;
+      padding: 0 20px;
+      border-top: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body oncontextmenu="return false">
+  <div class="app">
+    <!-- Left Native Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="/app-icon.png" alt="Initial Gateways" />
+        <div>
+          <div class="brand-title">Initial <span>Gateways</span></div>
+          <div class="brand-meta">
+            <span>v1.0</span>
+            <span class="admin-pill">ADMIN</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <div class="nav-label">เมนูหลัก</div>
+        <button class="nav-item active" onclick="switchTab('overview', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          ภาพรวม Gateway
+        </button>
+        <button class="nav-item" onclick="switchTab('io', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          ทดสอบ &amp; Force I/O
+        </button>
+        <button class="nav-item" onclick="switchTab('logs', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          บันทึก SLMP สด
+          <span class="nav-badge" id="logCount">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="svc-box">
+          <div class="svc-row"><span class="dot"></span> Service Online</div>
+          <div class="svc-sub">127.0.0.1:18800 · Uptime <span id="sideUptime">00:00:00</span></div>
+        </div>
+        <button class="btn-exit" onclick="shutdownApp()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+          ปิดโปรแกรม
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Native Workspace -->
+    <section class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 id="viewTitle">ภาพรวมระบบ (Gateway Overview)</h1>
+          <p id="viewSub">ตัวกลางเชื่อมต่อ PLC ผ่านสาย LAN ความเร็วสูงสำหรับ Initial WCS Automation</p>
+        </div>
+        <div class="topbar-right">
+          <div class="plc-pill" id="plcBadge">
+            <span class="plc-dot"></span>
+            <span id="plcBadgeText">รอทดสอบ PLC</span>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="testPlc()">ทดสอบเชื่อมต่อ</button>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <!-- TAB 1: OVERVIEW -->
+        <div class="view active" id="tab-overview">
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label">พอร์ต Gateway</div>
+              <div class="kpi-val">:18800</div>
+              <div class="kpi-sub ok">Native Rust Engine</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">เวลาทำงาน (Uptime)</div>
+              <div class="kpi-val" id="uptime">00:00:00</div>
+              <div class="kpi-sub">สิทธิ์ Administrator</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">TCP Socket ที่เปิดอยู่</div>
+              <div class="kpi-val" id="conns">0</div>
+              <div class="kpi-sub">Shared SLMP Pool</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">แพ็กเก็ต SLMP ทั้งหมด</div>
+              <div class="kpi-val" id="frames">0</div>
+              <div class="kpi-sub" id="latency">Latency: —</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-hd">
+                <div class="card-title">เชื่อมต่อ PLC ด่วน (Quick Connect)</div>
+                <span class="card-tag">SLMP 3E Binary · FX5U</span>
+              </div>
+              <div class="form-row">
+                <div class="field">
+                  <label>PLC IP Address</label>
+                  <input id="plcIp" value="192.168.3.10" />
+                </div>
+                <div class="field sm">
+                  <label>Port</label>
+                  <input id="plcPort" value="5010" />
+                </div>
+                <button class="btn btn-primary" onclick="testPlc()">Ping / ทดสอบ</button>
+              </div>
+              <div class="toast" id="testToast"></div>
+              <div class="drivers">
+                <span class="drv">Mitsubishi FX5U</span>
+                <span class="drv">Siemens S7</span>
+                <span class="drv">AB CompactLogix L1</span>
+                <span class="drv">Micro800</span>
+                <span class="drv">OMRON</span>
+                <span class="drv">CODESYS</span>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-hd">
+                <div class="card-title">การ์ดแลนเครื่องนี้ (Ethernet NIC)</div>
+                <button class="btn btn-ghost btn-sm" onclick="loadNics()">สแกนใหม่</button>
+              </div>
+              <div class="nic-list" id="nicList">
+                <div class="nic-item"><span class="nic-name">กำลังตรวจสอบการ์ดแลน...</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card log-card">
+            <div class="card-hd">
+              <div class="card-title">กิจกรรมล่าสุด (Live Gateway Activity)</div>
+              <span class="card-tag">อัปเดตอัตโนมัติทุก 1 วินาที</span>
+            </div>
+            <div class="log-list" id="logListOverview"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: QUICK FORCE I/O -->
+        <div class="view" id="tab-io">
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-title">สั่งงาน Output ชุดฝึก Conveyor Station (Quick Force Y0–Y3)</div>
+              <span class="card-tag" id="ioTargetLabel">192.168.3.10:5010</span>
+            </div>
+            <div class="io-grid">
+              <button class="io-btn" id="btn-Y0" onclick="toggleY('Y0')">
+                <span class="io-addr">Y0 · Belt Forward</span>
+                <span class="io-desc">สายพานเดินหน้า (C.Q0)</span>
+                <span class="io-state" id="st-Y0">OFF</span>
+              </button>
+              <button class="io-btn" id="btn-Y1" onclick="toggleY('Y1')">
+                <span class="io-addr">Y1 · Belt Reverse</span>
+                <span class="io-desc">สายพานถอยหลัง (C.Q1)</span>
+                <span class="io-state" id="st-Y1">OFF</span>
+              </button>
+              <button class="io-btn" id="btn-Y2" onclick="toggleY('Y2')">
+                <span class="io-addr">Y2 · Separator</span>
+                <span class="io-desc">ตัวกั้นคัดแยก (C.Q2)</span>
+                <span class="io-state" id="st-Y2">OFF</span>
+              </button>
+              <button class="io-btn" id="btn-Y3" onclick="toggleY('Y3')">
+                <span class="io-addr">Y3 · Mag Ejector</span>
+                <span class="io-desc">กระบอกสูบดีดชิ้นงาน (M.Q0)</span>
+                <span class="io-state" id="st-Y3">OFF</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-title">Force ค่าอุปกรณ์ใดก็ได้ (X / Y / M / D / T / C)</div>
+              <span class="card-tag">SLMP Direct Write</span>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label>Address (เช่น Y0, M10, D200)</label>
+                <input id="forceAddr" value="Y0" />
+              </div>
+              <div class="field">
+                <label>ค่าที่ต้องการเขียน (Value)</label>
+                <input id="forceVal" value="1" />
+              </div>
+              <button class="btn btn-primary" onclick="forceWrite()">ส่งค่า Force</button>
+              <button class="btn btn-ghost" onclick="forceWrite(0)">สั่ง OFF (0)</button>
+            </div>
+            <div class="toast" id="ioToast"></div>
+          </div>
+        </div>
+
+        <!-- TAB 3: FULL LIVE LOG -->
+        <div class="view" id="tab-logs">
+          <div class="card log-card">
+            <div class="card-hd">
+              <div class="card-title">บันทึกการรับ-ส่งข้อมูล SLMP ทั้งหมด</div>
+              <span class="card-tag">แสดงล่าสุด 40 รายการ</span>
+            </div>
+            <div class="log-list" id="logListFull"></div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="footbar">
+        <span>Initial Gateways Native Desktop · Portable Single Executable</span>
+        <span>พัฒนาโดย ธนภูมิ แดงประดับ · Initial WCS Automation</span>
+      </footer>
+    </section>
+  </div>
+
+  <script>
+    const TAB_META = {
+      overview: ['ภาพรวมระบบ (Gateway Overview)', 'ตัวกลางเชื่อมต่อ PLC ผ่านสาย LAN ความเร็วสูงสำหรับ Initial WCS Automation'],
+      io: ['ทดสอบ & Force I/O (FX5U)', 'สั่งเปิด-ปิดเอาต์พุตและเขียนค่า Register ไปยัง PLC จริงโดยตรง'],
+      logs: ['บันทึก SLMP สด (Live Activity Log)', 'ติดตามแพ็กเก็ตการรับ-ส่งข้อมูลและเวลาตอบสนองแบบเรียลไทม์'],
+    };
+    const yStates = { Y0: 0, Y1: 0, Y2: 0, Y3: 0 };
+
+    function switchTab(id, btn) {
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      document.getElementById('viewTitle').textContent = TAB_META[id][0];
+      document.getElementById('viewSub').textContent = TAB_META[id][1];
+      document.getElementById('ioTargetLabel').textContent =
+        (document.getElementById('plcIp').value.trim() || '192.168.3.10') + ':' +
+        (document.getElementById('plcPort').value.trim() || '5010');
+    }
+
+    function fmtUptime(sec) {
+      const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function showToast(id, ok, msg) {
+      const el = document.getElementById(id);
+      el.className = 'toast ' + (ok ? 'ok' : 'err');
+      el.textContent = msg;
+    }
+
+    function setPlcBadge(ok, text) {
+      const b = document.getElementById('plcBadge');
+      b.className = 'plc-pill ' + (ok ? 'online' : 'offline');
+      document.getElementById('plcBadgeText').textContent = text;
+    }
+
+    async function refreshStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const d = await res.json();
+        const up = fmtUptime(d.uptimeSec || 0);
+        document.getElementById('uptime').textContent = up;
+        document.getElementById('sideUptime').textContent = up;
+        document.getElementById('conns').textContent = d.activeConnections || 0;
+        document.getElementById('frames').textContent = (d.totalFrames || 0).toLocaleString();
+        document.getElementById('latency').textContent = d.lastLatencyMs != null ? `Latency: ${d.lastLatencyMs} ms` : 'Latency: —';
+
+        const logs = d.logs || [];
+        document.getElementById('logCount').textContent = logs.length;
+        const html = logs.length
+          ? logs.map(l => `
+              <div class="log-row ${l.ok ? '' : 'err'}">
+                <div><span class="log-ts">[${l.ts}]</span>${l.msg}</div>
+                <span class="log-ms">${l.ms != null ? l.ms + ' ms' : (l.ok ? 'OK' : 'ERR')}</span>
+              </div>
+            `).join('')
+          : '<div class="log-row"><div>รอการเชื่อมต่อจากเว็บ Initial WCS Automation...</div><span class="log-ms">IDLE</span></div>';
+        document.getElementById('logListOverview').innerHTML = html;
+        document.getElementById('logListFull').innerHTML = html;
+      } catch {}
+    }
+
+    async function loadNics() {
+      try {
+        const res = await fetch('/api/network-interfaces');
+        const d = await res.json();
+        const list = d.interfaces || [];
+        document.getElementById('nicList').innerHTML = list.length
+          ? list.slice(0, 3).map(n => `
+              <div class="nic-item">
+                <span class="nic-name">${n.name}</span>
+                <span class="nic-ip">${n.address}</span>
+              </div>
+            `).join('')
+          : '<div class="nic-item"><span class="nic-name">ไม่พบการ์ดแลน IPv4 ที่เชื่อมต่ออยู่</span></div>';
+      } catch {}
+    }
+
+    async function testPlc() {
+      const ip = document.getElementById('plcIp').value.trim();
+      const port = Number(document.getElementById('plcPort').value) || 5010;
+      showToast('testToast', true, `กำลังทดสอบเชื่อมต่อ ${ip}:${port}...`);
+      try {
+        const res = await fetch('/api/plc/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ip, port }),
+        });
+        const d = await res.json();
+        showToast('testToast', !!d.ok, d.msg || (d.ok ? 'เชื่อมต่อสำเร็จ' : 'เชื่อมต่อไม่ได้'));
+        setPlcBadge(!!d.ok, d.ok ? `${ip} · Online (${d.latencyMs}ms)` : `${ip} · Offline`);
+        refreshStatus();
+      } catch (e) {
+        showToast('testToast', false, 'ผิดพลาด: ' + e.message);
+        setPlcBadge(false, `${ip} · Offline`);
+      }
+    }
+
+    async function toggleY(addr) {
+      const next = yStates[addr] ? 0 : 1;
+      const ip = document.getElementById('plcIp').value.trim();
+      const port = Number(document.getElementById('plcPort').value) || 5010;
+      try {
+        const res = await fetch('/api/plc/write', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ip, port, address: addr, value: next }),
+        });
+        const d = await res.json();
+        if (d.ok) {
+          yStates[addr] = next;
+          document.getElementById('btn-' + addr).classList.toggle('on', next === 1);
+          document.getElementById('st-' + addr).textContent = next ? 'ON (1)' : 'OFF';
+        }
+        showToast('ioToast', !!d.ok, d.msg || (d.ok ? `Force ${addr} = ${next} สำเร็จ` : 'Force ไม่สำเร็จ'));
+        refreshStatus();
+      } catch (e) {
+        showToast('ioToast', false, 'ผิดพลาด: ' + e.message);
+      }
+    }
+
+    async function forceWrite(overrideVal) {
+      const ip = document.getElementById('plcIp').value.trim();
+      const port = Number(document.getElementById('plcPort').value) || 5010;
+      const address = document.getElementById('forceAddr').value.trim().toUpperCase();
+      const value = overrideVal !== undefined ? overrideVal : (Number(document.getElementById('forceVal').value) || 0);
+      try {
+        const res = await fetch('/api/plc/write', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ip, port, address, value }),
+        });
+        const d = await res.json();
+        showToast('ioToast', !!d.ok, d.msg || (d.ok ? `Force ${address} = ${value} สำเร็จ` : 'Force ไม่สำเร็จ'));
+        refreshStatus();
+      } catch (e) {
+        showToast('ioToast', false, 'ผิดพลาด: ' + e.message);
+      }
+    }
+
+    async function shutdownApp() {
+      try { await fetch('/api/shutdown', { method: 'POST' }); } catch {}
+    }
+
+    loadNics();
+    refreshStatus();
+    setInterval(refreshStatus, 1000);
+  </script>
+</body>
+</html>

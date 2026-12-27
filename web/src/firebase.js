@@ -1,0 +1,413 @@
+// Firebase Configuration — Initial Automation LAB (initial-wcs-automation)
+import { initializeApp } from 'firebase/app';
+import { getAnalytics, isSupported as isAnalyticsSupported } from 'firebase/analytics';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signInWithPopup,
+  updateProfile,
+  signOut,
+  deleteUser,
+  onAuthStateChanged,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+} from 'firebase/auth';
+import {
+  getFirestore,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  serverTimestamp,
+  query,
+  orderBy,
+  where,
+} from 'firebase/firestore';
+
+export const firebaseConfig = {
+  apiKey: 'AIzaSyBki8GZzkVrlyfCvAkA2exxk6J7Cepu24U',
+  authDomain: 'initial-wcs-automation.firebaseapp.com',
+  projectId: 'initial-wcs-automation',
+  storageBucket: 'initial-wcs-automation.firebasestorage.app',
+  messagingSenderId: '979638945527',
+  appId: '1:979638945527:web:57fb102a3a4c687fcb35f2',
+  measurementId: 'G-D7XKBMRC00',
+};
+
+export const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
+export const db = getFirestore(app);
+export const googleProvider = new GoogleAuthProvider();
+
+// Initialize Analytics safely (only in supported browser contexts)
+isAnalyticsSupported()
+  .then((yes) => {
+    if (yes) getAnalytics(app);
+  })
+  .catch(() => {});
+
+export {
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signInWithPopup,
+  updateProfile,
+  signOut,
+  onAuthStateChanged,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+};
+
+// Map Firebase Auth error codes to clear Thai messages
+export function formatAuthError(err) {
+  const code = err?.code || '';
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง';
+    case 'auth/invalid-email':
+      return 'รูปแบบอีเมลไม่ถูกต้อง';
+    case 'auth/email-already-in-use':
+      return 'อีเมลนี้ถูกใช้งานแล้ว กรุณาเข้าสู่ระบบแทน';
+    case 'auth/weak-password':
+      return 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร';
+    case 'auth/popup-closed-by-user':
+      return 'ยกเลิกการเข้าสู่ระบบด้วย Google';
+    case 'auth/operation-not-allowed':
+      return 'ยังไม่ได้เปิดใช้งานวิธี Login นี้ใน Firebase Console (Authentication → Sign-in method)';
+    case 'auth/too-many-requests':
+      return 'ลองเข้าสู่ระบบหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่';
+    default:
+      return err?.message || 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ';
+  }
+}
+
+// Validate & normalize username (3-24 chars: a-z, 0-9, _, ., -)
+export function normalizeUsername(raw) {
+  return String(raw || '').trim().toLowerCase();
+}
+
+export function validateUsername(raw) {
+  const clean = normalizeUsername(raw);
+  if (clean.length < 3 || clean.length > 24) {
+    return 'ชื่อผู้ใช้ (Username) ต้องมีความยาว 3–24 ตัวอักษร';
+  }
+  if (!/^[a-z0-9._-]+$/.test(clean)) {
+    return 'ชื่อผู้ใช้ใช้ได้เฉพาะตัวอักษรภาษาอังกฤษ ตัวเลข และ . _ - เท่านั้น';
+  }
+  return '';
+}
+
+// Check whether a username is already taken in Firestore
+export async function isUsernameAvailable(username) {
+  const clean = normalizeUsername(username);
+  if (!clean) return false;
+  try {
+    const snap = await getDoc(doc(db, 'usernames', clean));
+    return !snap.exists();
+  } catch {
+    return true;
+  }
+}
+
+// Resolve a username OR email into an email address for Firebase Auth sign-in
+export async function resolveLoginEmail(identifier) {
+  const trimmed = String(identifier || '').trim();
+  if (!trimmed) throw new Error('กรุณากรอกชื่อผู้ใช้หรืออีเมล');
+  if (trimmed.includes('@')) return trimmed;
+
+  const clean = normalizeUsername(trimmed);
+  try {
+    const unameSnap = await getDoc(doc(db, 'usernames', clean));
+    if (unameSnap.exists() && unameSnap.data()?.email) {
+      return unameSnap.data().email;
+    }
+    const q = query(collection(db, 'users'), where('usernameLower', '==', clean));
+    const qs = await getDocs(q);
+    if (!qs.empty && qs.docs[0].data()?.email) {
+      return qs.docs[0].data().email;
+    }
+  } catch (err) {
+    console.warn('Username lookup error:', err?.message);
+    throw new Error('ไม่สามารถตรวจสอบชื่อผู้ใช้ได้ กรุณาตรวจ Firestore Rules หรือลองใช้อีเมล');
+  }
+  throw new Error(`ไม่พบบัญชีชื่อผู้ใช้ "@${clean}" ในระบบ`);
+}
+
+// Supported account expiration durations selectable by Admin
+export const EXPIRY_OPTIONS = [
+  { id: '1d', label: '1 วัน', days: 1 },
+  { id: '3d', label: '3 วัน', days: 3 },
+  { id: '7d', label: '7 วัน', days: 7 },
+  { id: '15d', label: '15 วัน', days: 15 },
+  { id: '30d', label: '30 วัน', days: 30 },
+  { id: '1m', label: '1 เดือน', months: 1 },
+  { id: '2m', label: '2 เดือน', months: 2 },
+  { id: '3m', label: '3 เดือน', months: 3 },
+  { id: '4m', label: '4 เดือน', months: 4 },
+  { id: '5m', label: '5 เดือน', months: 5 },
+  { id: '6m', label: '6 เดือน', months: 6 },
+  { id: 'never', label: 'ไม่หมดอายุ', never: true },
+];
+
+export function computeExpiryDateMs(optionId) {
+  const opt = EXPIRY_OPTIONS.find((o) => o.id === optionId);
+  if (!opt || opt.never) return null;
+  const now = new Date();
+  if (opt.days) {
+    now.setDate(now.getDate() + opt.days);
+  } else if (opt.months) {
+    now.setMonth(now.getMonth() + opt.months);
+  }
+  return now.getTime();
+}
+
+export function isProfileExpired(profile) {
+  if (!profile || profile.role === 'admin') return false;
+  if (!profile.expiresAtMs) return false;
+  return Date.now() >= Number(profile.expiresAtMs);
+}
+
+export function formatRemainingTime(expiresAtMs) {
+  if (!expiresAtMs) return 'ไม่หมดอายุ';
+  const diff = Number(expiresAtMs) - Date.now();
+  if (diff <= 0) return 'หมดอายุแล้ว';
+  const totalHours = Math.floor(diff / (1000 * 60 * 60));
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  if (days >= 1) return `เหลือ ${days} วัน ${hours} ชม.`;
+  const mins = Math.max(1, Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60)));
+  return totalHours > 0 ? `เหลือ ${totalHours} ชม. ${mins} น.` : `เหลือ ${mins} นาที`;
+}
+
+// Delete a user's Firestore doc + username reservation (+ Auth user if it's the currently signed-in user)
+export async function purgeUserAccount(uid, usernameLower = '', isSelf = false) {
+  try {
+    await deleteDoc(doc(db, 'users', uid));
+  } catch {
+    // ignore
+  }
+  if (usernameLower) {
+    try {
+      await deleteDoc(doc(db, 'usernames', normalizeUsername(usernameLower)));
+    } catch {
+      // ignore
+    }
+  }
+  if (isSelf && auth.currentUser && auth.currentUser.uid === uid) {
+    try {
+      await deleteUser(auth.currentUser);
+    } catch {
+      // If Firebase requires recent login for deleteUser, sign out immediately
+      await signOut(auth).catch(() => {});
+    }
+  }
+}
+
+// Approve a pending user and set their expiration duration
+export async function approveUserWithExpiry(uid, expiryOptionId = '30d') {
+  const opt = EXPIRY_OPTIONS.find((o) => o.id === expiryOptionId) || EXPIRY_OPTIONS[4];
+  const expiresAtMs = computeExpiryDateMs(opt.id);
+  await updateDoc(doc(db, 'users', uid), {
+    status: 'active',
+    expiryPreset: opt.id,
+    expiryLabel: opt.label,
+    expiresAtMs: expiresAtMs,
+    approvedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return { status: 'active', expiryPreset: opt.id, expiryLabel: opt.label, expiresAtMs };
+}
+
+// Update expiration duration for an existing user
+export async function updateUserExpiry(uid, expiryOptionId) {
+  const opt = EXPIRY_OPTIONS.find((o) => o.id === expiryOptionId) || EXPIRY_OPTIONS[11];
+  const expiresAtMs = computeExpiryDateMs(opt.id);
+  await updateDoc(doc(db, 'users', uid), {
+    expiryPreset: opt.id,
+    expiryLabel: opt.label,
+    expiresAtMs: expiresAtMs,
+    updatedAt: serverTimestamp(),
+  });
+  return { expiryPreset: opt.id, expiryLabel: opt.label, expiresAtMs };
+}
+
+// Sync user profile to Firestore `/users/{uid}` and reserve `/usernames/{usernameLower}`.
+// First user ever registered becomes 'admin' (active, never expires); all subsequent users start 'pending' until Admin approves!
+export async function syncUserProfile(user, extra = {}) {
+  if (!user) return null;
+  const extraName = typeof extra === 'string' ? extra : extra?.displayName || '';
+  const extraUsername = typeof extra === 'object' ? extra?.username || '' : '';
+  const isNewRegistration = typeof extra === 'object' && Boolean(extra?.isRegister);
+  const defaultUname =
+    normalizeUsername(extraUsername) ||
+    normalizeUsername((user.email || '').split('@')[0].replace(/[^a-z0-9._-]/gi, '')) ||
+    `user_${user.uid.slice(0, 6)}`;
+
+  const fallback = {
+    uid: user.uid,
+    username: extraUsername.trim() || defaultUname,
+    usernameLower: defaultUname,
+    email: user.email || '',
+    displayName: extraName || user.displayName || defaultUname,
+    photoURL: user.photoURL || '',
+    role: 'admin',
+    status: 'active',
+    expiresAtMs: null,
+    expiryPreset: 'never',
+    expiryLabel: 'ไม่หมดอายุ',
+  };
+
+  try {
+    const userRef = doc(db, 'users', user.uid);
+    const snap = await getDoc(userRef);
+
+    if (snap.exists()) {
+      const existing = snap.data();
+      const profile = { uid: user.uid, ...existing };
+
+      // Check expiration immediately! If expired -> delete account & sign out!
+      if (isProfileExpired(profile)) {
+        await purgeUserAccount(user.uid, profile.usernameLower || profile.username, true);
+        return { expiredDeleted: true };
+      }
+
+      const uname = existing.username || fallback.username;
+      const unameLower = existing.usernameLower || normalizeUsername(uname);
+      const updated = {
+        email: user.email || existing.email || '',
+        displayName: existing.displayName || fallback.displayName,
+        username: uname,
+        usernameLower: unameLower,
+        photoURL: user.photoURL || existing.photoURL || '',
+        lastLoginAt: serverTimestamp(),
+      };
+      await updateDoc(userRef, updated);
+      if (unameLower && updated.email) {
+        await setDoc(
+          doc(db, 'usernames', unameLower),
+          { uid: user.uid, email: updated.email, username: uname },
+          { merge: true }
+        ).catch(() => {});
+      }
+      return { uid: user.uid, ...existing, ...updated };
+    }
+
+    // If user is logging in (NOT registering) and their Firestore doc was already deleted (expired/removed by admin)
+    if (!isNewRegistration) {
+      const allSnap = await getDocs(collection(db, 'users'));
+      if (!allSnap.empty) {
+        await purgeUserAccount(user.uid, defaultUname, true);
+        return { expiredDeleted: true };
+      }
+    }
+
+    // Check if there are any users yet — first user gets Admin role (active, never expires); others start 'pending'!
+    let isFirstUser = false;
+    try {
+      const allSnap = await getDocs(collection(db, 'users'));
+      isFirstUser = allSnap.empty;
+    } catch {
+      isFirstUser = true;
+    }
+
+    const newProfile = {
+      uid: user.uid,
+      username: fallback.username,
+      usernameLower: fallback.usernameLower,
+      email: fallback.email,
+      displayName: fallback.displayName,
+      photoURL: fallback.photoURL,
+      role: isFirstUser ? 'admin' : 'student',
+      status: isFirstUser ? 'active' : 'pending',
+      expiryPreset: isFirstUser ? 'never' : '30d',
+      expiryLabel: isFirstUser ? 'ไม่หมดอายุ' : 'รอแอดมินกำหนด',
+      expiresAtMs: null,
+      createdAt: serverTimestamp(),
+      lastLoginAt: serverTimestamp(),
+    };
+    await setDoc(userRef, newProfile);
+    if (fallback.usernameLower && fallback.email) {
+      await setDoc(doc(db, 'usernames', fallback.usernameLower), {
+        uid: user.uid,
+        email: fallback.email,
+        username: fallback.username,
+        createdAt: serverTimestamp(),
+      }).catch(() => {});
+    }
+    return newProfile;
+  } catch (err) {
+    console.warn('Firestore profile sync skipped (check Firestore rules):', err?.message);
+    return fallback;
+  }
+}
+
+// ===== Firestore Users CRUD (auto-purges expired non-admin accounts on fetch!) =====
+export async function fetchAllUsers() {
+  const q = query(collection(db, 'users'), orderBy('createdAt', 'desc'));
+  const snap = await getDocs(q);
+  const activeList = [];
+  let purgedCount = 0;
+
+  for (const d of snap.docs) {
+    const u = { uid: d.id, ...d.data() };
+    if (isProfileExpired(u)) {
+      await purgeUserAccount(u.uid, u.usernameLower || u.username, false);
+      purgedCount++;
+    } else {
+      activeList.push(u);
+    }
+  }
+  return { users: activeList, purgedCount };
+}
+
+export async function updateUserProfile(uid, patch) {
+  await updateDoc(doc(db, 'users', uid), {
+    ...patch,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function removeUserProfile(uid, usernameLower = '') {
+  await purgeUserAccount(uid, usernameLower, false);
+}
+
+// ===== Firestore Projects CRUD =====
+export async function fetchAllProjects() {
+  const q = query(collection(db, 'projects'), orderBy('createdAt', 'desc'));
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+export async function createProject(data) {
+  const ref = await addDoc(collection(db, 'projects'), {
+    name: data.name || 'New Station Project',
+    stationModel: data.stationModel || 'Conveyor_Station.STEP (Festo MPS)',
+    plcTarget: data.plcTarget || 'Mitsubishi FX5U (192.168.3.10)',
+    status: data.status || 'active',
+    description: data.description || '',
+    ownerEmail: data.ownerEmail || '',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return ref.id;
+}
+
+export async function updateProject(id, patch) {
+  await updateDoc(doc(db, 'projects', id), {
+    ...patch,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function removeProject(id) {
+  await deleteDoc(doc(db, 'projects', id));
+}

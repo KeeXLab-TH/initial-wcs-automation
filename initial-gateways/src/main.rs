@@ -1,0 +1,655 @@
+// Initial Gateways v1.0 — Standalone Portable GUI Industrial PLC Runtime (.exe)
+// Pure Rust, zero external crates, ZERO black CMD console window!
+// Serves a gorgeous built-in Desktop Dashboard at http://127.0.0.1:18800/ + full SLMP 3E Binary PLC API.
+#![windows_subsystem = "windows"]
+
+use std::collections::{HashMap, VecDeque};
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
+use std::os::windows::process::CommandExt;
+use std::process::Command;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use tao::{
+    dpi::LogicalSize,
+    event::{Event, WindowEvent},
+    event_loop::{ControlFlow, EventLoop},
+    platform::windows::IconExtWindows,
+    window::{Icon, WindowBuilder},
+};
+use wry::WebViewBuilder;
+
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+const DASHBOARD_HTML: &str = include_str!("dashboard.html");
+const LOGO_PNG: &[u8] = include_bytes!("../../web/public/logo.png");
+const APP_ICON_PNG: &[u8] = include_bytes!("../assets/app_icon_256.png");
+
+struct DeviceSpec {
+    code: u8,
+    is_bit: bool,
+    radix: u32,
+}
+
+fn device_spec(letter: &str) -> Option<DeviceSpec> {
+    match letter {
+        "X" => Some(DeviceSpec { code: 0x9C, is_bit: true, radix: 8 }),
+        "Y" => Some(DeviceSpec { code: 0x9D, is_bit: true, radix: 8 }),
+        "M" => Some(DeviceSpec { code: 0x90, is_bit: true, radix: 10 }),
+        "L" => Some(DeviceSpec { code: 0x92, is_bit: true, radix: 10 }),
+        "B" => Some(DeviceSpec { code: 0xA0, is_bit: true, radix: 16 }),
+        "D" => Some(DeviceSpec { code: 0xA8, is_bit: false, radix: 10 }),
+        "W" => Some(DeviceSpec { code: 0xB4, is_bit: false, radix: 16 }),
+        "R" => Some(DeviceSpec { code: 0xAF, is_bit: false, radix: 10 }),
+        "TS" => Some(DeviceSpec { code: 0xC1, is_bit: true, radix: 10 }),
+        "TC" => Some(DeviceSpec { code: 0xC0, is_bit: true, radix: 10 }),
+        "TN" => Some(DeviceSpec { code: 0xC2, is_bit: false, radix: 10 }),
+        "CS" => Some(DeviceSpec { code: 0xC4, is_bit: true, radix: 10 }),
+        "CC" => Some(DeviceSpec { code: 0xC3, is_bit: true, radix: 10 }),
+        "CN" => Some(DeviceSpec { code: 0xC5, is_bit: false, radix: 10 }),
+        _ => None,
+    }
+}
+
+fn parse_fx5u_addr(raw: &str) -> Option<(String, u32, DeviceSpec)> {
+    let s = raw.trim().to_ascii_uppercase();
+    let prefixes = ["TS", "TC", "TN", "CS", "CC", "CN", "X", "Y", "M", "L", "B", "D", "W", "R", "T", "C"];
+    for p in prefixes {
+        if let Some(rest) = s.strip_prefix(p) {
+            if rest.is_empty() {
+                return None;
+            }
+            let norm = match p {
+                "T" => "TS",
+                "C" => "CS",
+                other => other,
+            };
+            let spec = device_spec(norm)?;
+            let num = u32::from_str_radix(rest, spec.radix).ok()?;
+            return Some((norm.to_string(), num, spec));
+        }
+    }
+    None
+}
+
+fn build_slmp_read(code: u8, head: u32, count: u16, is_bit: bool) -> Vec<u8> {
+    let mut b = vec![0u8; 21];
+    b[0] = 0x50;
+    b[1] = 0x00;
+    b[2] = 0x00;
+    b[3] = 0xFF;
+    b[4] = 0xFF;
+    b[5] = 0x03;
+    b[6] = 0x00;
+    b[7..9].copy_from_slice(&12u16.to_le_bytes());
+    b[9..11].copy_from_slice(&0x0010u16.to_le_bytes());
+    b[11..13].copy_from_slice(&0x0401u16.to_le_bytes());
+    b[13..15].copy_from_slice(&(if is_bit { 1u16 } else { 0u16 }).to_le_bytes());
+    b[15] = (head & 0xFF) as u8;
+    b[16] = ((head >> 8) & 0xFF) as u8;
+    b[17] = ((head >> 16) & 0xFF) as u8;
+    b[18] = code;
+    b[19..21].copy_from_slice(&count.to_le_bytes());
+    b
+}
+
+fn build_slmp_write(code: u8, head: u32, val: i32, is_bit: bool) -> Vec<u8> {
+    let payload: Vec<u8> = if is_bit {
+        vec![if val != 0 { 0x10 } else { 0x00 }]
+    } else {
+        (val.clamp(-32768, 32767) as i16).to_le_bytes().to_vec()
+    };
+    let req_len = (12 + payload.len()) as u16;
+    let mut b = vec![0u8; 9 + req_len as usize];
+    b[0] = 0x50;
+    b[1] = 0x00;
+    b[2] = 0x00;
+    b[3] = 0xFF;
+    b[4] = 0xFF;
+    b[5] = 0x03;
+    b[6] = 0x00;
+    b[7..9].copy_from_slice(&req_len.to_le_bytes());
+    b[9..11].copy_from_slice(&0x0010u16.to_le_bytes());
+    b[11..13].copy_from_slice(&0x1401u16.to_le_bytes());
+    b[13..15].copy_from_slice(&(if is_bit { 1u16 } else { 0u16 }).to_le_bytes());
+    b[15] = (head & 0xFF) as u8;
+    b[16] = ((head >> 8) & 0xFF) as u8;
+    b[17] = ((head >> 16) & 0xFF) as u8;
+    b[18] = code;
+    b[19..21].copy_from_slice(&1u16.to_le_bytes());
+    b[21..].copy_from_slice(&payload);
+    b
+}
+
+struct LogEntry {
+    ts: String,
+    ok: bool,
+    msg: String,
+    ms: Option<u128>,
+}
+
+struct RuntimeStats {
+    started: Instant,
+    total_frames: u64,
+    last_latency_ms: Option<u128>,
+    logs: VecDeque<LogEntry>,
+}
+
+impl RuntimeStats {
+    fn new() -> Self {
+        Self {
+            started: Instant::now(),
+            total_frames: 0,
+            last_latency_ms: None,
+            logs: VecDeque::with_capacity(24),
+        }
+    }
+
+    fn push_log(&mut self, ok: bool, msg: String, ms: Option<u128>) {
+        let secs = self.started.elapsed().as_secs();
+        let ts = format!("{:02}:{:02}:{:02}", secs / 3600, (secs % 3600) / 60, secs % 60);
+        self.logs.push_front(LogEntry { ts, ok, msg, ms });
+        while self.logs.len() > 20 {
+            self.logs.pop_back();
+        }
+    }
+}
+
+type Pool = Arc<Mutex<HashMap<String, TcpStream>>>;
+type Stats = Arc<Mutex<RuntimeStats>>;
+
+fn slmp_exchange(
+    pool: &Pool,
+    stats: &Stats,
+    ip: &str,
+    port: u16,
+    frame: &[u8],
+) -> Result<(Vec<u8>, u128), String> {
+    let key = format!("{}:{}", ip, port);
+    let start = Instant::now();
+    let mut guard = pool.lock().map_err(|_| "Pool lock error".to_string())?;
+
+    for attempt in 0..2 {
+        if !guard.contains_key(&key) {
+            let addr: SocketAddr = key
+                .to_socket_addrs()
+                .map_err(|e| format!("Invalid address {}: {}", key, e))?
+                .next()
+                .ok_or_else(|| format!("Cannot resolve {}", key))?;
+            let stream = TcpStream::connect_timeout(&addr, Duration::from_millis(2000))
+                .map_err(|e| format!("เชื่อมต่อ {} ไม่ได้ ({})", key, e))?;
+            let _ = stream.set_nodelay(true);
+            let _ = stream.set_read_timeout(Some(Duration::from_millis(1800)));
+            let _ = stream.set_write_timeout(Some(Duration::from_millis(1800)));
+            guard.insert(key.clone(), stream);
+        }
+
+        let stream = guard.get_mut(&key).unwrap();
+        let io_res = (|| -> Result<Vec<u8>, String> {
+            stream.write_all(frame).map_err(|e| format!("Write error: {}", e))?;
+            let mut hdr = [0u8; 9];
+            stream.read_exact(&mut hdr).map_err(|e| format!("Read header error: {}", e))?;
+            let resp_len = u16::from_le_bytes([hdr[7], hdr[8]]) as usize;
+            if resp_len < 2 || resp_len > 4096 {
+                return Err(format!("Invalid SLMP length {}", resp_len));
+            }
+            let mut body = vec![0u8; resp_len];
+            stream.read_exact(&mut body).map_err(|e| format!("Read body error: {}", e))?;
+            let end_code = u16::from_le_bytes([body[0], body[1]]);
+            if end_code != 0x0000 {
+                return Err(format!("FX5U SLMP Error 0x{:04X}", end_code));
+            }
+            Ok(body[2..].to_vec())
+        })();
+
+        match io_res {
+            Ok(data) => {
+                let ms = start.elapsed().as_millis();
+                if let Ok(mut st) = stats.lock() {
+                    st.total_frames += 1;
+                    st.last_latency_ms = Some(ms);
+                }
+                return Ok((data, ms));
+            }
+            Err(e) => {
+                guard.remove(&key);
+                if attempt == 1 || e.contains("FX5U SLMP Error") {
+                    return Err(e);
+                }
+            }
+        }
+    }
+    Err("SLMP exchange failed".to_string())
+}
+
+fn json_str(body: &str, key: &str) -> Option<String> {
+    let pat = format!("\"{}\"", key);
+    let idx = body.find(&pat)? + pat.len();
+    let rest = body[idx..].trim_start();
+    let rest = rest.strip_prefix(':')?.trim_start();
+    let rest = rest.strip_prefix('"')?;
+    let end = rest.find('"')?;
+    Some(rest[..end].to_string())
+}
+
+fn json_i32(body: &str, key: &str) -> Option<i32> {
+    let pat = format!("\"{}\"", key);
+    let idx = body.find(&pat)? + pat.len();
+    let rest = body[idx..].trim_start();
+    let rest = rest.strip_prefix(':')?.trim_start();
+    let mut end = 0;
+    for (i, ch) in rest.char_indices() {
+        if i == 0 && ch == '-' {
+            end = i + 1;
+            continue;
+        }
+        if ch.is_ascii_digit() {
+            end = i + 1;
+        } else {
+            break;
+        }
+    }
+    if end == 0 {
+        return None;
+    }
+    rest[..end].parse::<i32>().ok()
+}
+
+fn json_str_array(body: &str, key: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let pat = format!("\"{}\"", key);
+    let Some(idx) = body.find(&pat) else { return out };
+    let rest = &body[idx + pat.len()..];
+    let Some(lb) = rest.find('[') else { return out };
+    let rest = &rest[lb + 1..];
+    let Some(rb) = rest.find(']') else { return out };
+    for part in rest[..rb].split(',') {
+        let s = part.trim().trim_matches('"');
+        if !s.is_empty() {
+            out.push(s.to_string());
+        }
+    }
+    out
+}
+
+fn json_writes_array(body: &str) -> Vec<(String, i32)> {
+    let mut out = Vec::new();
+    let pat = "\"writes\"";
+    let Some(idx) = body.find(pat) else { return out };
+    let rest = &body[idx + pat.len()..];
+    let Some(lb) = rest.find('[') else { return out };
+    let rest = &rest[lb + 1..];
+    let Some(rb) = rest.find(']') else { return out };
+    for obj in rest[..rb].split('}') {
+        if let Some(addr) = json_str(obj, "address") {
+            let val = json_i32(obj, "value").unwrap_or(0);
+            out.push((addr, val));
+        }
+    }
+    out
+}
+
+fn json_escape(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+fn detect_local_ips() -> String {
+    let mut adapters = Vec::new();
+    if let Ok(out) = Command::new("ipconfig").creation_flags(CREATE_NO_WINDOW).output() {
+        let text = String::from_utf8_lossy(&out.stdout);
+        let mut current_name = String::new();
+        for line in text.lines() {
+            let trimmed = line.trim();
+            if !line.starts_with(' ') && line.contains("adapter ") && line.ends_with(':') {
+                current_name = line
+                    .split("adapter ")
+                    .nth(1)
+                    .unwrap_or("Ethernet")
+                    .trim_end_matches(':')
+                    .to_string();
+            } else if trimmed.starts_with("IPv4 Address") || trimmed.starts_with("IP Address") {
+                if let Some(ip) = trimmed.split(':').nth(1) {
+                    let ip = ip.trim().trim_end_matches("(Preferred)").trim();
+                    if !ip.is_empty() && !ip.starts_with("169.254.") && !ip.starts_with("127.") {
+                        let is_eth = current_name.to_ascii_lowercase().contains("ethernet");
+                        adapters.push(format!(
+                            "{{\"name\":\"{}\",\"address\":\"{}\",\"netmask\":\"255.255.255.0\",\"mac\":\"—\",\"isEthernet\":{}}}",
+                            json_escape(&current_name),
+                            json_escape(ip),
+                            is_eth
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    format!("{{\"adapters\":[{}]}}", adapters.join(","))
+}
+
+fn write_http(stream: &mut TcpStream, status: &str, content_type: &str, body: &[u8]) {
+    let header = format!(
+        "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nAccess-Control-Allow-Private-Network: true\r\nConnection: close\r\n\r\n",
+        status,
+        content_type,
+        body.len()
+    );
+    let _ = stream.write_all(header.as_bytes());
+    if !body.is_empty() {
+        let _ = stream.write_all(body);
+    }
+}
+
+fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats) {
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(3000)));
+    let mut buf = vec![0u8; 32768];
+    let n = match stream.read(&mut buf) {
+        Ok(n) if n > 0 => n,
+        _ => return,
+    };
+    let req = String::from_utf8_lossy(&buf[..n]);
+    let mut lines = req.lines();
+    let first = lines.next().unwrap_or("");
+    let mut parts = first.split_whitespace();
+    let method = parts.next().unwrap_or("GET");
+    let path = parts.next().unwrap_or("/").split('?').next().unwrap_or("/");
+    let body = req.split("\r\n\r\n").nth(1).unwrap_or("");
+
+    if method == "OPTIONS" {
+        write_http(&mut stream, "204 No Content", "text/plain", b"");
+        return;
+    }
+
+    // Serve built-in Desktop Dashboard UI & embedded logo.png
+    if path == "/" || path == "/index.html" {
+        write_http(&mut stream, "200 OK", "text/html; charset=utf-8", DASHBOARD_HTML.as_bytes());
+        return;
+    }
+    if path == "/logo.png" {
+        write_http(&mut stream, "200 OK", "image/png", LOGO_PNG);
+        return;
+    }
+    if path == "/app-icon.png" || path == "/favicon.ico" {
+        write_http(&mut stream, "200 OK", "image/png", APP_ICON_PNG);
+        return;
+    }
+
+    let resp_json = if path == "/api/health" {
+        "{\"ok\":true,\"name\":\"Initial Gateways\",\"version\":\"1.0.0\"}".to_string()
+    } else if path == "/api/shutdown" {
+        write_http(&mut stream, "200 OK", "application/json; charset=utf-8", b"{\"ok\":true}");
+        thread::spawn(|| {
+            thread::sleep(Duration::from_millis(120));
+            std::process::exit(0);
+        });
+        return;
+    } else if path == "/api/status" {
+        let active_conns = pool.lock().map(|g| g.len()).unwrap_or(0);
+        let st = stats.lock().unwrap();
+        let uptime = st.started.elapsed().as_secs();
+        let last_ms = st
+            .last_latency_ms
+            .map(|m| m.to_string())
+            .unwrap_or_else(|| "null".to_string());
+        let logs_json: Vec<String> = st
+            .logs
+            .iter()
+            .map(|l| {
+                let ms_s = l.ms.map(|m| m.to_string()).unwrap_or_else(|| "null".to_string());
+                format!(
+                    "{{\"ts\":\"{}\",\"ok\":{},\"msg\":\"{}\",\"ms\":{}}}",
+                    json_escape(&l.ts),
+                    l.ok,
+                    json_escape(&l.msg),
+                    ms_s
+                )
+            })
+            .collect();
+        format!(
+            "{{\"ok\":true,\"uptimeSec\":{},\"activeConnections\":{},\"totalFrames\":{},\"lastLatencyMs\":{},\"logs\":[{}]}}",
+            uptime, active_conns, st.total_frames, last_ms, logs_json.join(",")
+        )
+    } else if path == "/api/network-interfaces" {
+        detect_local_ips()
+    } else if path == "/api/plc/test" {
+        let ip = json_str(body, "ip").unwrap_or_else(|| "192.168.3.10".to_string());
+        let port = json_i32(body, "port").unwrap_or(5010) as u16;
+        let frame = build_slmp_read(0xA8, 0, 1, false);
+        match slmp_exchange(&pool, &stats, &ip, port, &frame) {
+            Ok((data, ms)) => {
+                let d0 = if data.len() >= 2 { i16::from_le_bytes([data[0], data[1]]) } else { 0 };
+                let msg = format!("เชื่อมต่อ {}:{} สำเร็จ · SLMP 3E OK (D0={})", ip, port, d0);
+                if let Ok(mut st) = stats.lock() {
+                    st.push_log(true, msg.clone(), Some(ms));
+                }
+                format!(
+                    "{{\"ok\":true,\"status\":\"ready\",\"latencyMs\":{},\"msg\":\"{}\"}}",
+                    ms, json_escape(&msg)
+                )
+            }
+            Err(e) => {
+                if let Ok(mut st) = stats.lock() {
+                    st.push_log(false, e.clone(), None);
+                }
+                format!("{{\"ok\":false,\"status\":\"offline\",\"msg\":\"{}\"}}", json_escape(&e))
+            }
+        }
+    } else if path == "/api/plc/read" {
+        let ip = json_str(body, "ip").unwrap_or_else(|| "192.168.3.10".to_string());
+        let port = json_i32(body, "port").unwrap_or(5010) as u16;
+        let dev = json_str(body, "device").unwrap_or_else(|| "M".to_string()).to_ascii_uppercase();
+        let head = json_i32(body, "head").unwrap_or(0).max(0) as u32;
+        let count = json_i32(body, "count").unwrap_or(16).clamp(1, 256) as u16;
+        if let Some(spec) = device_spec(&dev) {
+            let frame = build_slmp_read(spec.code, head, count, spec.is_bit);
+            match slmp_exchange(&pool, &stats, &ip, port, &frame) {
+                Ok((data, ms)) => {
+                    let mut vals = Vec::with_capacity(count as usize);
+                    if spec.is_bit {
+                        for i in 0..count as usize {
+                            let byte = *data.get(i >> 1).unwrap_or(&0);
+                            let bit = if i % 2 == 0 { (byte >> 4) & 1 } else { byte & 1 };
+                            vals.push(bit.to_string());
+                        }
+                    } else {
+                        for i in 0..count as usize {
+                            let v = if i * 2 + 1 < data.len() {
+                                i16::from_le_bytes([data[i * 2], data[i * 2 + 1]])
+                            } else {
+                                0
+                            };
+                            vals.push(v.to_string());
+                        }
+                    }
+                    format!("{{\"ok\":true,\"values\":[{}],\"latencyMs\":{}}}", vals.join(","), ms)
+                }
+                Err(e) => format!("{{\"ok\":false,\"msg\":\"{}\"}}", json_escape(&e)),
+            }
+        } else {
+            "{\"ok\":false,\"msg\":\"Unknown device\"}".to_string()
+        }
+    } else if path == "/api/plc/read-batch" {
+        let ip = json_str(body, "ip").unwrap_or_else(|| "192.168.3.10".to_string());
+        let port = json_i32(body, "port").unwrap_or(5010) as u16;
+        let addrs = json_str_array(body, "addresses");
+        let start = Instant::now();
+        let mut pairs = Vec::new();
+        let mut err_msg = String::new();
+        for addr in addrs {
+            if let Some((_, num, spec)) = parse_fx5u_addr(&addr) {
+                let frame = build_slmp_read(spec.code, num, 1, spec.is_bit);
+                match slmp_exchange(&pool, &stats, &ip, port, &frame) {
+                    Ok((data, _)) => {
+                        let v: i32 = if spec.is_bit {
+                            ((*data.first().unwrap_or(&0) >> 4) & 1) as i32
+                        } else if data.len() >= 2 {
+                            i16::from_le_bytes([data[0], data[1]]) as i32
+                        } else {
+                            0
+                        };
+                        pairs.push(format!("\"{}\":{}", json_escape(&addr), v));
+                    }
+                    Err(e) => {
+                        err_msg = e;
+                        break;
+                    }
+                }
+            }
+        }
+        if err_msg.is_empty() {
+            format!("{{\"ok\":true,\"values\":{{{}}},\"latencyMs\":{}}}", pairs.join(","), start.elapsed().as_millis())
+        } else {
+            format!("{{\"ok\":false,\"msg\":\"{}\"}}", json_escape(&err_msg))
+        }
+    } else if path == "/api/plc/write" {
+        let ip = json_str(body, "ip").unwrap_or_else(|| "192.168.3.10".to_string());
+        let port = json_i32(body, "port").unwrap_or(5010) as u16;
+        let addr = json_str(body, "address").unwrap_or_default();
+        let val = json_i32(body, "value").unwrap_or(0);
+        if let Some((_, num, spec)) = parse_fx5u_addr(&addr) {
+            let frame = build_slmp_write(spec.code, num, val, spec.is_bit);
+            match slmp_exchange(&pool, &stats, &ip, port, &frame) {
+                Ok((_, ms)) => {
+                    let msg = format!("Force {} = {} ({}:{})", addr, val, ip, port);
+                    if let Ok(mut st) = stats.lock() {
+                        st.push_log(true, msg.clone(), Some(ms));
+                    }
+                    format!(
+                        "{{\"ok\":true,\"latencyMs\":{},\"msg\":\"{} สำเร็จ ({} ms)\"}}",
+                        ms, json_escape(&msg), ms
+                    )
+                }
+                Err(e) => {
+                    if let Ok(mut st) = stats.lock() {
+                        st.push_log(false, e.clone(), None);
+                    }
+                    format!("{{\"ok\":false,\"msg\":\"{}\"}}", json_escape(&e))
+                }
+            }
+        } else {
+            format!("{{\"ok\":false,\"msg\":\"Invalid address: {}\"}}", json_escape(&addr))
+        }
+    } else if path == "/api/plc/sync-mirror" || path == "/api/plc/sync-exchange" {
+        let ip = json_str(body, "ip").unwrap_or_else(|| "192.168.3.10".to_string());
+        let port = json_i32(body, "port").unwrap_or(5010) as u16;
+        let writes = json_writes_array(body);
+        let reads = if path == "/api/plc/sync-exchange" {
+            json_str_array(body, "reads")
+        } else {
+            Vec::new()
+        };
+        let start = Instant::now();
+        let mut written = 0usize;
+        let mut pairs = Vec::new();
+        let mut err_msg = String::new();
+        for (addr, val) in writes {
+            if let Some((_, num, spec)) = parse_fx5u_addr(&addr) {
+                let frame = build_slmp_write(spec.code, num, val, spec.is_bit);
+                match slmp_exchange(&pool, &stats, &ip, port, &frame) {
+                    Ok(_) => written += 1,
+                    Err(e) => {
+                        err_msg = e;
+                        break;
+                    }
+                }
+            }
+        }
+        if err_msg.is_empty() {
+            for addr in reads {
+                if let Some((_, num, spec)) = parse_fx5u_addr(&addr) {
+                    let frame = build_slmp_read(spec.code, num, 1, spec.is_bit);
+                    match slmp_exchange(&pool, &stats, &ip, port, &frame) {
+                        Ok((data, _)) => {
+                            let v: i32 = if spec.is_bit {
+                                ((*data.first().unwrap_or(&0) >> 4) & 1) as i32
+                            } else if data.len() >= 2 {
+                                i16::from_le_bytes([data[0], data[1]]) as i32
+                            } else {
+                                0
+                            };
+                            pairs.push(format!("\"{}\":{}", json_escape(&addr), v));
+                        }
+                        Err(e) => {
+                            err_msg = e;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if err_msg.is_empty() {
+            format!(
+                "{{\"ok\":true,\"written\":{},\"values\":{{{}}},\"latencyMs\":{}}}",
+                written, pairs.join(","), start.elapsed().as_millis()
+            )
+        } else {
+            format!("{{\"ok\":false,\"msg\":\"{}\"}}", json_escape(&err_msg))
+        }
+    } else {
+        "{\"ok\":false,\"msg\":\"Not Found\"}".to_string()
+    };
+
+    write_http(&mut stream, "200 OK", "application/json; charset=utf-8", resp_json.as_bytes());
+}
+
+fn run_native_window() {
+    let event_loop = EventLoop::new();
+
+    let mut wb = WindowBuilder::new()
+        .with_title("Initial Gateways — Industrial PLC Runtime")
+        .with_inner_size(LogicalSize::new(1040.0, 680.0))
+        .with_min_inner_size(LogicalSize::new(900.0, 600.0))
+        .with_resizable(true);
+
+    if let Ok(icon) = Icon::from_resource(1, None) {
+        wb = wb.with_window_icon(Some(icon));
+    }
+
+    let window = wb.build(&event_loop).expect("Failed to create native window");
+
+    // Store WebView2 profile in LocalAppData\InitialGateways so it works cleanly even when running as Administrator
+    let mut web_ctx = wry::WebContext::new(
+        std::env::var_os("LOCALAPPDATA")
+            .map(|p| std::path::PathBuf::from(p).join("InitialGateways").join("WebView2")),
+    );
+
+    let _webview = WebViewBuilder::with_web_context(&mut web_ctx)
+        .with_url("http://127.0.0.1:18800/")
+        .with_devtools(false)
+        .with_hotkeys_zoom(false)
+        .build(&window)
+        .expect("Failed to initialize native WebView2");
+
+    event_loop.run(move |event, _, control_flow| {
+        *control_flow = ControlFlow::Wait;
+        if let Event::WindowEvent {
+            event: WindowEvent::CloseRequested,
+            ..
+        } = event
+        {
+            *control_flow = ControlFlow::Exit;
+            std::process::exit(0);
+        }
+    });
+}
+
+fn main() {
+    if let Ok(listener) = TcpListener::bind("127.0.0.1:18800") {
+        let pool: Pool = Arc::new(Mutex::new(HashMap::new()));
+        let stats: Stats = Arc::new(Mutex::new(RuntimeStats::new()));
+        if let Ok(mut st) = stats.lock() {
+            st.push_log(true, "Initial Gateways v1.0 เริ่มทำงาน (Administrator · Port 18800)".to_string(), None);
+        }
+
+        thread::spawn(move || {
+            for incoming in listener.incoming().flatten() {
+                let p = Arc::clone(&pool);
+                let s = Arc::clone(&stats);
+                thread::spawn(move || handle_client(incoming, p, s));
+            }
+        });
+    }
+
+    // Run native Windows Desktop Application window on main thread
+    run_native_window();
+}

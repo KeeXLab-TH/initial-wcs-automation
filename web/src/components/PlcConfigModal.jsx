@@ -1,0 +1,1201 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Cpu,
+  Plus,
+  Trash2,
+  X,
+  Save,
+  Check,
+  RotateCcw,
+  Download,
+  Wifi,
+  WifiOff,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Sliders,
+  Network,
+  RefreshCw,
+  Server,
+  Zap,
+  Play,
+  Square,
+  ListChecks,
+  ArrowLeft,
+  ChevronRight,
+} from 'lucide-react';
+import {
+  PLC_VENDORS,
+  getVendorById,
+  getGatewayEndpoint,
+  createDefaultPlcConfig,
+  readLiveIoValue,
+} from '../plcConfig.js';
+import PlcTestIoPanel from './PlcTestIoPanel.jsx';
+
+export default function PlcConfigModal({
+  open,
+  onClose,
+  plcConfig,
+  onSaveConfig,
+  snapshot,
+}) {
+  const [draft, setDraft] = useState(plcConfig);
+  const [selectedPlcId, setSelectedPlcId] = useState(plcConfig?.plcs?.[0]?.id || 'plc_1');
+  const [modalView, setModalView] = useState('list'); // 'list' (Device Hub) | 'detail' (Config & Test I/O)
+  const [studioTab, setStudioTab] = useState('mapping'); // 'mapping' | 'testio'
+  const [filterType, setFilterType] = useState('ALL'); // ALL | DI | AI | DO | AO
+  const [showAllPlcsIo, setShowAllPlcsIo] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
+  const [testState, setTestState] = useState({}); // { [plcId]: { status: 'testing'|'ready'|'offline', msg } }
+  const [netAdapters, setNetAdapters] = useState([]);
+  const [netLoading, setNetLoading] = useState(false);
+  // Real PLC Live Read & Force state for the Mapping tab
+  const [plcLiveMap, setPlcLiveMap] = useState({}); // { [plcAddress]: number }
+  const [plcPollOn, setPlcPollOn] = useState(false);
+  const [plcReadMeta, setPlcReadMeta] = useState('');
+  const [wordWriteDraft, setWordWriteDraft] = useState({});
+
+  const fetchLocalAdapters = async () => {
+    setNetLoading(true);
+    try {
+      const res = await fetch(getGatewayEndpoint('/network-interfaces', draft.gatewayUrl));
+      if (!res.ok) return;
+      const data = await res.json();
+      const list = Array.isArray(data.adapters) ? data.adapters : [];
+      setNetAdapters(list);
+      if (list.length > 0) {
+        const preferred = list.find((a) => a.isEthernet) || list[0];
+        setDraft((prev) => {
+          const alreadyValid = list.some((a) => a.address === prev.localIp);
+          if (alreadyValid) return prev;
+          return { ...prev, localAdapter: preferred.name, localIp: preferred.address };
+        });
+      }
+    } catch {
+      // ignore if offline/static build
+    } finally {
+      setNetLoading(false);
+    }
+  };
+
+  // Auto-ping all enabled PLCs so every card immediately shows live Online (ms) / Offline status!
+  const probeAllPlcs = async (plcsList, localIpOverride, gwUrl) => {
+    const enabled = (plcsList || []).filter((p) => p.enabled && p.ip);
+    if (enabled.length === 0) return;
+    setTestState((prev) => {
+      const next = { ...prev };
+      for (const p of enabled) {
+        next[p.id] = { status: 'testing', msg: 'กำลังตรวจสอบการเชื่อมต่อ...', latencyMs: null };
+      }
+      return next;
+    });
+    await Promise.all(
+      enabled.map(async (plc) => {
+        try {
+          const res = await fetch(getGatewayEndpoint('/plc/test', gwUrl), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ip: plc.ip,
+              port: plc.port,
+              protocol: plc.protocol,
+              vendor: plc.vendor,
+              localIp: localIpOverride || '',
+            }),
+          });
+          const data = await res.json();
+          setTestState((prev) => ({
+            ...prev,
+            [plc.id]: {
+              status: data.ok ? 'ready' : 'offline',
+              latencyMs: data.ok ? data.latencyMs ?? null : null,
+              msg: data.msg || (data.ok ? 'เชื่อมต่อสำเร็จ' : 'ออฟไลน์'),
+            },
+          }));
+        } catch {
+          setTestState((prev) => ({
+            ...prev,
+            [plc.id]: { status: 'offline', latencyMs: null, msg: 'ออฟไลน์ · ไม่พบ Initial Gateways' },
+          }));
+        }
+      })
+    );
+  };
+
+  // Sync draft, start on Device List hub, detect PC Ethernet IP & auto-ping PLCs when modal opens
+  useEffect(() => {
+    if (open) {
+      setDraft(plcConfig);
+      setModalView('list');
+      setSelectedPlcId((prev) =>
+        plcConfig.plcs.some((p) => p.id === prev) ? prev : plcConfig.plcs[0]?.id || ''
+      );
+      fetchLocalAdapters();
+      probeAllPlcs(plcConfig.plcs, plcConfig.localIp, plcConfig.gatewayUrl);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  // ESC to close
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  const activePlc = useMemo(
+    () => draft.plcs.find((p) => p.id === selectedPlcId) || draft.plcs[0],
+    [draft.plcs, selectedPlcId]
+  );
+  const activeVendor = useMemo(
+    () => getVendorById(activePlc?.vendor),
+    [activePlc?.vendor]
+  );
+
+  // Read all mapped PLC addresses for the active PLC via Initial Gateways
+  const readMappedPlcValues = async () => {
+    if (!activePlc?.ip) return;
+    const addrs = draft.ioMappings
+      .filter((m) => m.plcId === activePlc.id && m.plcAddress)
+      .map((m) => m.plcAddress);
+    if (addrs.length === 0) return;
+    const localIp = draft.localIp || netAdapters[0]?.address || '';
+    try {
+      const res = await fetch(getGatewayEndpoint('/plc/read-batch', draft.gatewayUrl), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ip: activePlc.ip,
+          port: activePlc.port,
+          localIp,
+          addresses: addrs,
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setPlcLiveMap(data.values || {});
+        setPlcReadMeta(`อ่านค่า PLC สด (${data.latencyMs} ms)`);
+      } else {
+        setPlcReadMeta(data.msg || 'อ่านค่า PLC ไม่สำเร็จ');
+      }
+    } catch {
+      setPlcReadMeta('เชื่อมต่อ Initial Gateways ไม่สำเร็จ');
+    }
+  };
+
+  useEffect(() => {
+    if (!open || !plcPollOn || studioTab !== 'mapping') return;
+    readMappedPlcValues();
+    const id = setInterval(readMappedPlcValues, 350);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, plcPollOn, studioTab, activePlc?.id, activePlc?.ip, activePlc?.port]);
+
+  const forceMappedPlcValue = async (address, value) => {
+    if (!activePlc?.ip) return;
+    const localIp = draft.localIp || netAdapters[0]?.address || '';
+    try {
+      const res = await fetch(getGatewayEndpoint('/plc/write', draft.gatewayUrl), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ip: activePlc.ip,
+          port: activePlc.port,
+          localIp,
+          address,
+          value,
+        }),
+      });
+      const data = await res.json();
+      setPlcReadMeta(data.msg || (data.ok ? `Force ${address} สำเร็จ` : 'Force ไม่สำเร็จ'));
+      if (data.ok) readMappedPlcValues();
+    } catch (err) {
+      setPlcReadMeta(`Force ผิดพลาด: ${err?.message}`);
+    }
+  };
+
+  const visibleMappings = useMemo(() => {
+    return draft.ioMappings.filter((item) => {
+      if (!showAllPlcsIo && activePlc && item.plcId !== activePlc.id) return false;
+      if (filterType !== 'ALL' && item.signalType !== filterType) return false;
+      return true;
+    });
+  }, [draft.ioMappings, showAllPlcsIo, activePlc, filterType]);
+
+  const inputMappings = useMemo(
+    () => visibleMappings.filter((m) => m.direction === 'INPUT'),
+    [visibleMappings]
+  );
+  const outputMappings = useMemo(
+    () => visibleMappings.filter((m) => m.direction === 'OUTPUT'),
+    [visibleMappings]
+  );
+
+  const counts = useMemo(() => {
+    const scoped = showAllPlcsIo
+      ? draft.ioMappings
+      : draft.ioMappings.filter((m) => !activePlc || m.plcId === activePlc.id);
+    return {
+      di: scoped.filter((m) => m.signalType === 'DI').length,
+      ai: scoped.filter((m) => m.signalType === 'AI').length,
+      do: scoped.filter((m) => m.signalType === 'DO').length,
+      ao: scoped.filter((m) => m.signalType === 'AO').length,
+    };
+  }, [draft.ioMappings, showAllPlcsIo, activePlc]);
+
+  if (!open) return null;
+
+  // ===== PLC CRUD =====
+  const handleAddPlc = (vendorId = 'mitsubishi') => {
+    const vInfo = getVendorById(vendorId);
+    const firstProto = vInfo.protocols[0];
+    const idx = draft.plcs.length + 1;
+    const defaultIp =
+      vendorId === 'mitsubishi'
+        ? `192.168.3.${Math.min(250, 10 + draft.plcs.length)}`
+        : vInfo.defaultIp;
+    const newPlc = {
+      id: `plc_${Date.now()}`,
+      name: `PLC-0${idx} · ${vInfo.short}`,
+      vendor: vInfo.id,
+      model: vInfo.models[0],
+      ip: defaultIp,
+      port: firstProto.defaultPort,
+      protocol: firstProto.id,
+      scanMs: 50,
+      enabled: true,
+      notes: '',
+    };
+    setDraft((prev) => ({ ...prev, plcs: [...prev.plcs, newPlc] }));
+    setSelectedPlcId(newPlc.id);
+    setStudioTab('mapping');
+    setModalView('detail');
+  };
+
+  const handleOpenPlcDetail = (plcId, tab = 'mapping') => {
+    setSelectedPlcId(plcId);
+    setStudioTab(tab);
+    setModalView('detail');
+  };
+
+  const handleUpdatePlc = (id, patch) => {
+    setDraft((prev) => ({
+      ...prev,
+      plcs: prev.plcs.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+    }));
+  };
+
+  const handleDeletePlc = (id) => {
+    if (draft.plcs.length <= 1) return;
+    const remaining = draft.plcs.filter((p) => p.id !== id);
+    const fallbackId = remaining[0].id;
+    setDraft((prev) => ({
+      ...prev,
+      plcs: remaining,
+      ioMappings: prev.ioMappings.map((m) => (m.plcId === id ? { ...m, plcId: fallbackId } : m)),
+    }));
+    if (selectedPlcId === id) setSelectedPlcId(fallbackId);
+  };
+
+  // ===== I/O Mapping CRUD =====
+  const handleUpdateIo = (id, patch) => {
+    setDraft((prev) => ({
+      ...prev,
+      ioMappings: prev.ioMappings.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+    }));
+  };
+
+  const handleAddIo = (direction, signalType) => {
+    const targetPlcId = activePlc?.id || draft.plcs[0]?.id || 'plc_1';
+    const prefix =
+      signalType === 'DI' ? 'X' : signalType === 'DO' ? 'Y' : 'D';
+    const nextNum =
+      signalType === 'AI'
+        ? 110 + draft.ioMappings.filter((m) => m.signalType === 'AI').length
+        : signalType === 'AO'
+        ? 210 + draft.ioMappings.filter((m) => m.signalType === 'AO').length
+        : 10 + draft.ioMappings.filter((m) => m.signalType === signalType).length;
+
+    const newIo = {
+      id: `io_custom_${Date.now()}`,
+      plcId: targetPlcId,
+      direction,
+      signalType,
+      polarity: signalType === 'DI' ? 'NO' : signalType === 'DO' ? 'COIL' : '0-10V',
+      festoPin: `EXT.${prefix}${nextNum}`,
+      plcAddress: `${prefix}${nextNum}`,
+      nameTh:
+        direction === 'INPUT'
+          ? `อินพุตเสริม (${signalType})`
+          : `เอาต์พุตเสริม (${signalType})`,
+      simKey: '',
+      unit: signalType === 'AI' || signalType === 'AO' ? '0–10V / 0–4000' : 'BOOL',
+      builtIn: false,
+    };
+    setDraft((prev) => ({ ...prev, ioMappings: [...prev.ioMappings, newIo] }));
+  };
+
+  const handleDeleteIo = (id) => {
+    setDraft((prev) => ({
+      ...prev,
+      ioMappings: prev.ioMappings.filter((m) => m.id !== id),
+    }));
+  };
+
+  // ===== Save / Reset / Export / Test Bridge =====
+  const handleSave = () => {
+    onSaveConfig(draft);
+    setJustSaved(true);
+    setTimeout(() => setJustSaved(false), 1600);
+  };
+
+  const handleResetDefault = () => {
+    const fresh = createDefaultPlcConfig();
+    setDraft(fresh);
+    setSelectedPlcId(fresh.plcs[0].id);
+  };
+
+  const handleExportJson = () => {
+    const blob = new Blob([JSON.stringify(draft, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fx5u_io_config_${(activePlc?.ip || '192.168.3.10').replace(/\./g, '_')}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleTestBridge = async (plc) => {
+    const localIp = draft.localIp || netAdapters[0]?.address || '';
+    setTestState((prev) => ({
+      ...prev,
+      [plc.id]: {
+        status: 'testing',
+        msg: `Initial Gateways กำลังเชื่อมต่อผ่าน ${localIp || 'Ethernet'} → ${plc.ip}:${plc.port} (${plc.model})...`,
+      },
+    }));
+    try {
+      const res = await fetch(getGatewayEndpoint('/plc/test', draft.gatewayUrl), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ip: plc.ip,
+          port: plc.port,
+          protocol: plc.protocol,
+          vendor: plc.vendor,
+          localIp,
+        }),
+      });
+      const data = await res.json();
+      setTestState((prev) => ({
+        ...prev,
+        [plc.id]: {
+          status: data.ok ? 'ready' : 'offline',
+          latencyMs: data.ok ? data.latencyMs ?? null : null,
+          msg: data.msg || (data.ok ? 'เชื่อมต่อสำเร็จ' : 'เชื่อมต่อไม่สำเร็จ'),
+        },
+      }));
+    } catch (err) {
+      setTestState((prev) => ({
+        ...prev,
+        [plc.id]: {
+          status: 'offline',
+          msg: `ไม่พบ Initial Gateways บนเครื่องนี้ (${err?.message || 'เปิดโปรแกรม Initial Gateways เพื่อเชื่อมสาย LAN'})`,
+        },
+      }));
+    }
+  };
+
+  const renderIoTable = (items, direction) => {
+    const isInput = direction === 'INPUT';
+    const digitalItems = items.filter((i) => i.signalType === (isInput ? 'DI' : 'DO'));
+    const analogItems = items.filter((i) => i.signalType === (isInput ? 'AI' : 'AO'));
+
+    const renderGroup = (list, sigType, title, subtitle) => {
+      if (filterType !== 'ALL' && filterType !== sigType) return null;
+      return (
+        <div className="plc-io-subblock">
+          <div className="plc-io-subhead">
+            <div className="plc-io-subtitle-wrap">
+              <span className={`plc-type-pill type-${sigType.toLowerCase()}`}>{sigType}</span>
+              <strong>{title}</strong>
+              <span className="plc-sub-meta">{subtitle}</span>
+            </div>
+            <button
+              type="button"
+              className="plc-mini-add"
+              onClick={() => handleAddIo(direction, sigType)}
+              title={`เพิ่มจุด ${sigType}`}
+            >
+              <Plus size={12} />
+              <span>เพิ่ม {sigType}</span>
+            </button>
+          </div>
+
+          {list.length === 0 ? (
+            <div className="plc-empty-row">ยังไม่มีจุด {sigType} สำหรับ PLC ตัวนี้</div>
+          ) : (
+            <div className="plc-io-list">
+              {list.map((item) => {
+                const live = readLiveIoValue(item, snapshot);
+                const plcRaw = plcLiveMap[item.plcAddress];
+                const hasPlcVal = plcRaw !== undefined && plcRaw !== null;
+                const isWord = item.signalType === 'AI' || item.signalType === 'AO';
+                const plcIsOn = isWord ? Number(plcRaw) > 0 : Number(plcRaw) === 1;
+                const ledOn = hasPlcVal ? plcIsOn : live.active;
+                return (
+                  <div key={item.id} className={`plc-io-row ${ledOn ? 'is-live' : ''}`}>
+                    <span
+                      className={`plc-live-led ${
+                        ledOn
+                          ? isInput
+                            ? 'led-input-on'
+                            : 'led-output-on'
+                          : ''
+                      }`}
+                      title={hasPlcVal ? `ค่าจาก FX5U: ${plcRaw}` : `ค่าจาก Simulator: ${live.display}`}
+                    />
+
+                    <input
+                      type="text"
+                      className="plc-pin-input mono"
+                      value={item.festoPin}
+                      onChange={(e) => handleUpdateIo(item.id, { festoPin: e.target.value })}
+                      title="Festo Terminal Pin"
+                    />
+
+                    <span className="plc-arrow">→</span>
+
+                    <input
+                      type="text"
+                      className="plc-addr-input mono"
+                      value={item.plcAddress}
+                      onChange={(e) =>
+                        handleUpdateIo(item.id, { plcAddress: e.target.value.toUpperCase() })
+                      }
+                      title="Mitsubishi FX5U Device Address (เช่น X0, Y0, D100)"
+                    />
+
+                    <input
+                      type="text"
+                      className="plc-desc-input"
+                      value={item.nameTh}
+                      onChange={(e) => handleUpdateIo(item.id, { nameTh: e.target.value })}
+                    />
+
+                    {sigType === 'DI' ? (
+                      <select
+                        className="plc-pol-select mono"
+                        value={item.polarity}
+                        onChange={(e) => handleUpdateIo(item.id, { polarity: e.target.value })}
+                        title="ชนิดหน้าสัมผัส"
+                      >
+                        <option value="NO">NO</option>
+                        <option value="NC">NC</option>
+                      </select>
+                    ) : (
+                      <span className="plc-unit-tag mono">{item.polarity}</span>
+                    )}
+
+                    {draft.plcs.length > 1 && (
+                      <select
+                        className="plc-assign-select"
+                        value={item.plcId}
+                        onChange={(e) => handleUpdateIo(item.id, { plcId: e.target.value })}
+                        title="เลือก PLC ที่รับผิดชอบจุด I/O นี้"
+                      >
+                        {draft.plcs.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.ip}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+
+                    {/* Direct Force to real FX5U right from the I/O row! */}
+                    {isWord ? (
+                      <div className="plc-row-word-force">
+                        <input
+                          type="number"
+                          className="mono"
+                          value={wordWriteDraft[item.id] ?? (hasPlcVal ? String(plcRaw) : '0')}
+                          onChange={(e) =>
+                            setWordWriteDraft((prev) => ({ ...prev, [item.id]: e.target.value }))
+                          }
+                          title={`ค่าที่ต้องการส่งไป ${item.plcAddress}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            forceMappedPlcValue(
+                              item.plcAddress,
+                              Number(wordWriteDraft[item.id] ?? plcRaw ?? 0)
+                            )
+                          }
+                          title={`Force Write ${item.plcAddress} ไปยัง FX5U`}
+                        >
+                          Force
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className={`plc-row-force-btn mono ${plcIsOn ? 'is-on' : ''}`}
+                        onClick={() => forceMappedPlcValue(item.plcAddress, plcIsOn ? 0 : 1)}
+                        title={`คลิกเพื่อ Force ${item.plcAddress} บน FX5U จริง`}
+                      >
+                        {hasPlcVal ? (plcIsOn ? 'PLC: 1' : 'PLC: 0') : 'Force'}
+                      </button>
+                    )}
+
+                    {!item.builtIn ? (
+                      <button
+                        type="button"
+                        className="plc-row-del"
+                        onClick={() => handleDeleteIo(item.id)}
+                        title="ลบจุด I/O นี้"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    ) : (
+                      <span className="plc-row-lock" />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    return (
+      <div className={`plc-io-col ${isInput ? 'col-input' : 'col-output'}`}>
+        <div className="plc-io-col-head">
+          <div className="plc-col-title">
+            {isInput ? <ArrowDownToLine size={16} /> : <ArrowUpFromLine size={16} />}
+            <div>
+              <h3>{isInput ? 'INPUT (เซ็นเซอร์เข้า PLC)' : 'OUTPUT (PLC สั่งงานเครื่อง)'}</h3>
+              <span>
+                {isInput
+                  ? 'Simulator → Mitsubishi FX5U (X / D)'
+                  : 'Mitsubishi FX5U (Y / D) → Simulator'}
+              </span>
+            </div>
+          </div>
+          <span className="plc-col-count mono">{items.length} จุด</span>
+        </div>
+
+        {renderGroup(
+          digitalItems,
+          isInput ? 'DI' : 'DO',
+          isInput ? 'Digital Input' : 'Digital Output',
+          isInput ? 'Bit · X0–X7 / M' : 'Coil · Y0–Y7 / M'
+        )}
+        {renderGroup(
+          analogItems,
+          isInput ? 'AI' : 'AO',
+          isInput ? 'Analog Input' : 'Analog Output',
+          '16-bit Word · 0–10V (0–4000)'
+        )}
+      </div>
+    );
+  };
+
+  const activeTest = activePlc ? testState[activePlc.id] : null;
+  const activeLocalIp = draft.localIp || netAdapters[0]?.address || '192.168.3.100';
+  const activeLocalNic =
+    netAdapters.find((a) => a.address === activeLocalIp) || netAdapters[0] || null;
+  const sameSubnet = (() => {
+    if (!activePlc?.ip || !activeLocalIp) return false;
+    const a = activePlc.ip.trim().split('.');
+    const b = activeLocalIp.trim().split('.');
+    return a.length === 4 && b.length === 4 && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+  })();
+
+  return (
+    <div className="plc-modal-backdrop" onClick={onClose}>
+      <div className="plc-modal-shell glass" onClick={(e) => e.stopPropagation()}>
+        {/* Slim Single-Line Full-Screen Modal Header (Zero Wrapping!) */}
+        <header className="plc-modal-header plc-hdr-slim">
+          <div className="plc-modal-brand">
+            {modalView === 'detail' ? (
+              <button
+                type="button"
+                className="plc-back-btn"
+                onClick={() => setModalView('list')}
+                title="กลับไปหน้ารายการอุปกรณ์ PLC"
+              >
+                <ArrowLeft size={15} />
+                <span>รายการ PLC</span>
+              </button>
+            ) : (
+              <div className="plc-modal-logo">
+                <img src="/logo.png" alt="Initial WCS Automation" />
+              </div>
+            )}
+            <div className="plc-brand-inline">
+              <h2>
+                <span className="brand-navy">Initial</span>{' '}
+                <span className="brand-blue">Gateways</span>
+                <span className="brand-orange-pill">
+                  {modalView === 'detail' && activePlc ? activePlc.name : 'MULTI-PLC'}
+                </span>
+              </h2>
+              {modalView === 'list' && (
+                <p>
+                  Mitsubishi FX5U · Siemens S7 · Allen-Bradley L1 &amp; Micro800 · OMRON · CODESYS
+                </p>
+              )}
+            </div>
+          </div>
+
+          {modalView === 'detail' && (
+            <div className="plc-mode-switch">
+              <button
+                type="button"
+                className={`plc-mode-btn ${studioTab === 'mapping' ? 'active' : ''}`}
+                onClick={() => setStudioTab('mapping')}
+              >
+                <ListChecks size={14} />
+                <span>I/O Mapping</span>
+              </button>
+              <button
+                type="button"
+                className={`plc-mode-btn ${studioTab === 'testio' ? 'active' : ''}`}
+                onClick={() => setStudioTab('testio')}
+              >
+                <Zap size={14} />
+                <span>TEST I/O</span>
+              </button>
+            </div>
+          )}
+
+          <div className="plc-modal-actions">
+            <a
+              className="plc-hdr-btn plc-dl-gw-btn"
+              href="/downloads/Initial_Gateways.exe"
+              download="Initial_Gateways.exe"
+              title="ดาวน์โหลด Initial_Gateways.exe (395 KB)"
+            >
+              <Download size={14} />
+              <span>Gateway .exe</span>
+            </a>
+            <button
+              type="button"
+              className="plc-hdr-btn"
+              onClick={handleExportJson}
+              title="ส่งออกไฟล์ JSON"
+            >
+              <Download size={14} />
+              <span>JSON</span>
+            </button>
+            <button
+              type="button"
+              className="plc-hdr-btn"
+              onClick={handleResetDefault}
+              title="คืนค่าเริ่มต้น"
+            >
+              <RotateCcw size={14} />
+              <span>รีเซ็ต</span>
+            </button>
+            <button
+              type="button"
+              className={`plc-hdr-btn primary ${justSaved ? 'saved' : ''}`}
+              onClick={handleSave}
+            >
+              {justSaved ? <Check size={14} /> : <Save size={14} />}
+              <span>{justSaved ? 'บันทึกแล้ว' : 'บันทึก'}</span>
+            </button>
+            <button
+              type="button"
+              className="plc-close-btn"
+              onClick={onClose}
+              title="ปิดหน้าต่าง [ESC]"
+            >
+              <X size={17} />
+            </button>
+          </div>
+        </header>
+
+        {/* View 1: Modern Centered Hardware Hub | View 2: Selected PLC Config & TEST I/O */}
+        {modalView === 'list' ? (
+          <div className="gw-hub-stage">
+            <div className="gw-hub-container">
+              {/* Compact Live Gateway & Ethernet Status Bar */}
+              <div className="gw-status-bar">
+                <div className="gw-status-left">
+                  <div className="gw-status-icon">
+                    <Network size={18} />
+                  </div>
+                  <div>
+                    <div className="gw-status-title">
+                      <span>การ์ดแลนเครื่องนี้</span>
+                      <strong className="mono">{activeLocalIp}</strong>
+                      <span className="gw-live-pill">พร้อมเชื่อม LAN</span>
+                    </div>
+                    <div className="gw-status-sub">
+                      ออนไลน์{' '}
+                      <strong>
+                        {draft.plcs.filter((p) => p.enabled && testState[p.id]?.status === 'ready').length}/
+                        {draft.plcs.length}
+                      </strong>{' '}
+                      เครื่อง · {draft.ioMappings.length} จุด I/O ที่กำหนดไว้
+                    </div>
+                  </div>
+                </div>
+
+                <div className="gw-status-right">
+                  <button
+                    type="button"
+                    className="home-v2-icon-btn"
+                    onClick={() => {
+                      fetchLocalAdapters();
+                      probeAllPlcs(draft.plcs, activeLocalIp, draft.gatewayUrl);
+                    }}
+                    title="สแกนการ์ดแลนและตรวจสถานะออนไลน์ PLC ทั้งหมด"
+                  >
+                    <RefreshCw size={14} className={netLoading ? 'spin' : ''} />
+                  </button>
+                  <a
+                    className="home-v2-btn ghost"
+                    href="/downloads/Initial_Gateways.exe"
+                    download="Initial_Gateways.exe"
+                  >
+                    <Download size={14} />
+                    <span>ดาวน์โหลด Initial_Gateways.exe</span>
+                  </a>
+                </div>
+              </div>
+
+              {/* Section 1: Configured PLC Hardware Cards */}
+              <section className="gw-section">
+                <div className="gw-section-head">
+                  <h3>อุปกรณ์ PLC ของคุณ</h3>
+                  <span className="home-v2-count">{draft.plcs.length}</span>
+                </div>
+
+                <div className="gw-plc-grid">
+                  {draft.plcs.map((plc) => {
+                    const vInfo = getVendorById(plc.vendor);
+                    const ioCount = draft.ioMappings.filter((m) => m.plcId === plc.id).length;
+                    const protoObj = vInfo.protocols.find((p) => p.id === plc.protocol);
+                    const tInfo = testState[plc.id];
+                    const st = !plc.enabled ? 'disabled' : tInfo?.status || 'offline';
+                    const statusText =
+                      st === 'disabled'
+                        ? 'ปิดชั่วคราว'
+                        : st === 'ready'
+                        ? tInfo?.latencyMs != null
+                          ? `ออนไลน์ · ${tInfo.latencyMs}ms`
+                          : 'ออนไลน์'
+                        : st === 'testing'
+                        ? 'กำลังตรวจ...'
+                        : 'ออฟไลน์';
+                    return (
+                      <article
+                        key={plc.id}
+                        className={`gw-plc-card ${!plc.enabled ? 'is-disabled' : ''}`}
+                        style={{ '--vendor-accent': vInfo.accent }}
+                        onClick={() => handleOpenPlcDetail(plc.id, 'mapping')}
+                      >
+                        <div className="gw-plc-card-top">
+                          <div className="gw-plc-emblem" style={{ background: `${vInfo.accent}16`, color: vInfo.accent }}>
+                            <Cpu size={19} />
+                          </div>
+                          <div className="gw-plc-id">
+                            <div className="gw-plc-name-row">
+                              <strong>{plc.name}</strong>
+                              <span className={`gw-conn-pill st-${st}`}>
+                                <span className="gw-conn-dot" />
+                                <span>{statusText}</span>
+                              </span>
+                            </div>
+                            <span className="gw-plc-model">{plc.model}</span>
+                          </div>
+                          {draft.plcs.length > 1 && (
+                            <button
+                              type="button"
+                              className="plc-hub-del"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeletePlc(plc.id);
+                              }}
+                              title="ลบ PLC ตัวนี้"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="gw-plc-specs">
+                          <div className="gw-spec-pill mono">{plc.ip}:{plc.port}</div>
+                          <div className="gw-spec-pill">{protoObj?.label.split(' ')[0] || plc.protocol}</div>
+                          <div className="gw-spec-pill">{ioCount} I/O · {plc.scanMs}ms</div>
+                        </div>
+
+                        <div
+                          className="gw-plc-card-foot"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            className="gw-btn-soft"
+                            onClick={() => handleOpenPlcDetail(plc.id, 'testio')}
+                          >
+                            <Zap size={13} />
+                            <span>TEST I/O</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="gw-btn-primary"
+                            onClick={() => handleOpenPlcDetail(plc.id, 'mapping')}
+                          >
+                            <span>ตั้งค่า &amp; I/O</span>
+                            <ChevronRight size={14} />
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Section 2: Add PLC Driver Catalog */}
+              <section className="gw-section">
+                <div className="gw-section-head">
+                  <h3>เพิ่มรุ่น PLC ใหม่</h3>
+                  <span className="gw-section-sub">เลือกยี่ห้อเพื่อสร้างการเชื่อมต่อพร้อมพอร์ตมาตรฐานอัตโนมัติ</span>
+                </div>
+
+                <div className="gw-driver-grid">
+                  {PLC_VENDORS.map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      className="gw-driver-tile"
+                      onClick={() => handleAddPlc(v.id)}
+                    >
+                      <div
+                        className="gw-driver-icon"
+                        style={{ background: `${v.accent}16`, color: v.accent }}
+                      >
+                        <span>{v.short.slice(0, 2)}</span>
+                      </div>
+                      <div className="gw-driver-info">
+                        <strong>{v.name}</strong>
+                        <span>{v.models.slice(0, 2).join(' · ')}</span>
+                        <small className="mono">
+                          {v.protocols[0].label.split('(')[0].trim()} · :{v.protocols[0].defaultPort}
+                        </small>
+                      </div>
+                      <span className="gw-driver-plus">
+                        <Plus size={15} />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            </div>
+          </div>
+        ) : (
+        <div className="plc-detail-layout">
+          {/* Left Compact Config Sidebar (310px fixed — Connection Settings + PC Ethernet, zero empty void!) */}
+          <aside className="plc-config-rail">
+            {/* Quick PLC Switcher if multiple PLCs exist */}
+            {draft.plcs.length > 1 && (
+              <div className="plc-quick-tabs">
+                {draft.plcs.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={`plc-qtab ${activePlc?.id === p.id ? 'active' : ''}`}
+                    onClick={() => setSelectedPlcId(p.id)}
+                  >
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {activePlc && (
+              <section className="plc-rail-card">
+                <div className="plc-rail-head">
+                  <span className="plc-rail-title">
+                    <Sliders size={13} />
+                    <span>การเชื่อมต่อ PLC</span>
+                  </span>
+                  <label className="plc-enable-toggle">
+                    <input
+                      type="checkbox"
+                      checked={activePlc.enabled}
+                      onChange={(e) =>
+                        handleUpdatePlc(activePlc.id, { enabled: e.target.checked })
+                      }
+                    />
+                    <span>{activePlc.enabled ? 'เปิด' : 'ปิด'}</span>
+                  </label>
+                </div>
+
+                <div className="plc-rail-form">
+                  <label className="plc-field">
+                    <span>ชื่ออุปกรณ์</span>
+                    <input
+                      type="text"
+                      value={activePlc.name}
+                      onChange={(e) => handleUpdatePlc(activePlc.id, { name: e.target.value })}
+                    />
+                  </label>
+
+                  <div className="plc-field-row2">
+                    <label className="plc-field">
+                      <span>ยี่ห้อ</span>
+                      <select
+                        value={activeVendor.id}
+                        onChange={(e) => {
+                          const nextV = getVendorById(e.target.value);
+                          const firstProto = nextV.protocols[0];
+                          handleUpdatePlc(activePlc.id, {
+                            vendor: nextV.id,
+                            model: nextV.models[0],
+                            protocol: firstProto.id,
+                            port: firstProto.defaultPort,
+                          });
+                        }}
+                      >
+                        {PLC_VENDORS.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.short}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="plc-field">
+                      <span>รุ่น PLC</span>
+                      <select
+                        value={activePlc.model}
+                        onChange={(e) => handleUpdatePlc(activePlc.id, { model: e.target.value })}
+                      >
+                        {activeVendor.models.map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  <div className="plc-field-row2">
+                    <label className="plc-field">
+                      <span>IP Address</span>
+                      <input
+                        type="text"
+                        className="mono"
+                        value={activePlc.ip}
+                        onChange={(e) => handleUpdatePlc(activePlc.id, { ip: e.target.value })}
+                        placeholder={activeVendor.defaultIp}
+                      />
+                    </label>
+                    <label className="plc-field">
+                      <span>Port</span>
+                      <input
+                        type="number"
+                        className="mono"
+                        value={activePlc.port}
+                        onChange={(e) =>
+                          handleUpdatePlc(activePlc.id, { port: Number(e.target.value) || 5010 })
+                        }
+                      />
+                    </label>
+                  </div>
+
+                  <div className="plc-field-row2">
+                    <label className="plc-field">
+                      <span>โปรโตคอล</span>
+                      <select
+                        value={activePlc.protocol}
+                        onChange={(e) => {
+                          const proto = activeVendor.protocols.find((p) => p.id === e.target.value);
+                          handleUpdatePlc(activePlc.id, {
+                            protocol: e.target.value,
+                            port: proto?.defaultPort || activePlc.port,
+                          });
+                        }}
+                      >
+                        {activeVendor.protocols.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="plc-field">
+                      <span>Scan (ms)</span>
+                      <input
+                        type="number"
+                        className="mono"
+                        min={10}
+                        max={1000}
+                        step={10}
+                        value={activePlc.scanMs}
+                        onChange={(e) =>
+                          handleUpdatePlc(activePlc.id, { scanMs: Number(e.target.value) || 50 })
+                        }
+                      />
+                    </label>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="plc-ping-full"
+                    onClick={() => handleTestBridge(activePlc)}
+                  >
+                    {activeTest?.status === 'ready' ? <Wifi size={14} /> : <WifiOff size={14} />}
+                    <span>ทดสอบเชื่อมต่อ PLC</span>
+                  </button>
+
+                  {activeTest && (
+                    <div className={`plc-test-banner status-${activeTest.status}`}>
+                      <span>{activeTest.msg}</span>
+                    </div>
+                  )}
+
+                  <div className="plc-addr-hint-compact mono">
+                    รูปแบบ: {activeVendor.addressHint}
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Compact PC Ethernet NIC Card */}
+            <section className="plc-rail-card">
+              <div className="plc-rail-head">
+                <span className="plc-rail-title">
+                  <Network size={13} />
+                  <span>การ์ดแลนเครื่องนี้</span>
+                </span>
+                <button
+                  type="button"
+                  className="plc-nic-refresh"
+                  onClick={fetchLocalAdapters}
+                  title="สแกน IP การ์ดแลนใหม่"
+                >
+                  <RefreshCw size={12} className={netLoading ? 'spin' : ''} />
+                </button>
+              </div>
+
+              {netAdapters.length > 0 ? (
+                <select
+                  className="plc-bridge-input mono"
+                  value={activeLocalIp}
+                  onChange={(e) => {
+                    const found = netAdapters.find((a) => a.address === e.target.value);
+                    setDraft((prev) => ({
+                      ...prev,
+                      localIp: e.target.value,
+                      localAdapter: found?.name || prev.localAdapter,
+                    }));
+                  }}
+                >
+                  {netAdapters.map((a) => (
+                    <option key={`${a.name}_${a.address}`} value={a.address}>
+                      {a.name} · {a.address}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <div className="plc-nic-static mono">Ethernet · {activeLocalIp}</div>
+              )}
+
+              <div className={`plc-subnet-badge ${sameSubnet ? 'ok' : 'warn'}`}>
+                <span className="plc-subnet-dot" />
+                <span>
+                  {sameSubnet
+                    ? `วง LAN เดียวกับ ${activePlc?.ip} · พร้อมเชื่อม`
+                    : `คนละวง LAN กับ ${activePlc?.ip}`}
+                </span>
+              </div>
+            </section>
+          </aside>
+
+          {/* Right Main Viewport-Fitted I/O Workspace (Zero Horizontal Scroll, Zero Page Overflow!) */}
+          <main className="plc-main-stage">
+
+            {studioTab === 'testio' ? (
+              <PlcTestIoPanel
+                plc={activePlc}
+                localIp={activeLocalIp}
+                gatewayUrl={draft.gatewayUrl}
+              />
+            ) : (
+              <>
+                {/* I/O Filter, Live PLC Read & KPI Bar */}
+                <div className="plc-filter-bar">
+                  <div className="plc-filter-pills">
+                    {[
+                      { id: 'ALL', label: `ทั้งหมด (${counts.di + counts.ai + counts.do + counts.ao})` },
+                      { id: 'DI', label: `Digital In · DI (${counts.di})` },
+                      { id: 'AI', label: `Analog In · AI (${counts.ai})` },
+                      { id: 'DO', label: `Digital Out · DO (${counts.do})` },
+                      { id: 'AO', label: `Analog Out · AO (${counts.ao})` },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        className={`plc-filter-pill ${filterType === f.id ? 'active' : ''}`}
+                        onClick={() => setFilterType(f.id)}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="plc-live-read-bar">
+                    {plcReadMeta && <span className="plc-read-meta mono">{plcReadMeta}</span>}
+                    <button
+                      type="button"
+                      className="plc-mini-add"
+                      onClick={readMappedPlcValues}
+                      title="อ่านค่าจริงจาก FX5U ตอนนี้"
+                    >
+                      <RefreshCw size={12} />
+                      <span>อ่านจาก PLC</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`plc-poll-btn ${plcPollOn ? 'active' : ''}`}
+                      onClick={() => setPlcPollOn((v) => !v)}
+                    >
+                      {plcPollOn ? <Square size={11} /> : <Play size={11} />}
+                      <span>{plcPollOn ? 'หยุดอ่านสด' : 'อ่านค่าสด'}</span>
+                    </button>
+                    {draft.plcs.length > 1 && (
+                      <label className="plc-scope-toggle">
+                        <input
+                          type="checkbox"
+                          checked={showAllPlcsIo}
+                          onChange={(e) => setShowAllPlcsIo(e.target.checked)}
+                        />
+                        <span>รวมทุก PLC</span>
+                      </label>
+                    )}
+                  </div>
+                </div>
+
+                {/* Split 2-Column INPUT | OUTPUT Mapping Tables */}
+                <div className="plc-io-columns">
+                  {renderIoTable(inputMappings, 'INPUT')}
+                  {renderIoTable(outputMappings, 'OUTPUT')}
+                </div>
+              </>
+            )}
+          </main>
+        </div>
+        )}
+      </div>
+    </div>
+  );
+}
