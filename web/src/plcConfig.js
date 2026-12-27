@@ -365,6 +365,55 @@ export function savePlcConfig(config) {
   }
 }
 
+// Direct 2-way sync with local Initial_Gateways.exe (http://127.0.0.1:18800)
+export async function syncFleetToGateway(plcs, gatewayUrl = DEFAULT_GATEWAY_URL) {
+  const base = String(gatewayUrl || DEFAULT_GATEWAY_URL).replace(/\/+$/, '');
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 1600) : null;
+  try {
+    const res = await fetch(`${base}/api/fleet`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: ctrl?.signal,
+      body: JSON.stringify({
+        source: 'web',
+        origin: typeof window !== 'undefined' ? window.location.origin : 'https://initial-wcs.vercel.app',
+        plcs: Array.isArray(plcs) ? plcs : [],
+      }),
+    });
+    if (!res.ok) return { connected: false };
+    const data = await res.json();
+    return { connected: !!data.ok, version: data.version, plcs: data.plcs };
+  } catch {
+    return { connected: false };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export async function pingGatewayHeartbeat(gatewayUrl = DEFAULT_GATEWAY_URL) {
+  const base = String(gatewayUrl || DEFAULT_GATEWAY_URL).replace(/\/+$/, '');
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 1500) : null;
+  try {
+    const res = await fetch(`${base}/api/web-ping`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: ctrl?.signal,
+      body: JSON.stringify({
+        origin: typeof window !== 'undefined' ? window.location.origin : 'https://initial-wcs.vercel.app',
+      }),
+    });
+    if (!res.ok) return { connected: false };
+    const data = await res.json();
+    return { connected: !!data.ok, version: data.version, plcs: data.plcs };
+  } catch {
+    return { connected: false };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export function readLiveIoValue(item, snapshot) {
   if (!snapshot || !item.simKey) {
     return { active: false, display: item.signalType === 'AI' || item.signalType === 'AO' ? '0.00 V (0)' : '0' };

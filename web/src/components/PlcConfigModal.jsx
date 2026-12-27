@@ -29,6 +29,7 @@ import {
   getGatewayEndpoint,
   createDefaultPlcConfig,
   readLiveIoValue,
+  syncFleetToGateway,
 } from '../plcConfig.js';
 import PlcTestIoPanel from './PlcTestIoPanel.jsx';
 
@@ -49,6 +50,7 @@ export default function PlcConfigModal({
   const [testState, setTestState] = useState({}); // { [plcId]: { status: 'testing'|'ready'|'offline', msg } }
   const [netAdapters, setNetAdapters] = useState([]);
   const [netLoading, setNetLoading] = useState(false);
+  const [gwAppOnline, setGwAppOnline] = useState(false);
   // Real PLC Live Read & Force state for the Mapping tab
   const [plcLiveMap, setPlcLiveMap] = useState({}); // { [plcAddress]: number }
   const [plcPollOn, setPlcPollOn] = useState(false);
@@ -132,9 +134,16 @@ export default function PlcConfigModal({
       );
       fetchLocalAdapters();
       probeAllPlcs(plcConfig.plcs, plcConfig.localIp, plcConfig.gatewayUrl);
+      syncFleetToGateway(plcConfig.plcs, plcConfig.gatewayUrl).then((r) => setGwAppOnline(!!r.connected));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // Auto-push draft PLC list changes to Initial_Gateways.exe immediately
+  useEffect(() => {
+    if (!open) return;
+    syncFleetToGateway(draft.plcs, draft.gatewayUrl).then((r) => setGwAppOnline(!!r.connected));
+  }, [open, draft.plcs, draft.gatewayUrl]);
 
   // ESC to close
   useEffect(() => {
@@ -735,7 +744,16 @@ export default function PlcConfigModal({
                     <div className="gw-status-title">
                       <span>การ์ดแลนเครื่องนี้</span>
                       <strong className="mono">{activeLocalIp}</strong>
-                      <span className="gw-live-pill">พร้อมเชื่อม LAN</span>
+                      <span
+                        className="gw-live-pill"
+                        style={
+                          gwAppOnline
+                            ? undefined
+                            : { background: '#fff7ed', color: '#c2410c', borderColor: '#fed7aa' }
+                        }
+                      >
+                        {gwAppOnline ? 'Gateway .exe ซิงก์อยู่' : 'ยังไม่ได้เปิด Gateway .exe'}
+                      </span>
                     </div>
                     <div className="gw-status-sub">
                       ออนไลน์{' '}
@@ -755,6 +773,7 @@ export default function PlcConfigModal({
                     onClick={() => {
                       fetchLocalAdapters();
                       probeAllPlcs(draft.plcs, activeLocalIp, draft.gatewayUrl);
+                      syncFleetToGateway(draft.plcs, draft.gatewayUrl).then((r) => setGwAppOnline(!!r.connected));
                     }}
                     title="สแกนการ์ดแลนและตรวจสถานะออนไลน์ PLC ทั้งหมด"
                   >

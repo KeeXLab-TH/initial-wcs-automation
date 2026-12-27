@@ -134,15 +134,76 @@ struct RuntimeStats {
     total_frames: u64,
     last_latency_ms: Option<u128>,
     logs: VecDeque<LogEntry>,
+    fleet_json: String,
+    fleet_version: u64,
+    web_origin: String,
+    web_last_seen: Option<Instant>,
+}
+
+fn fleet_file_path() -> std::path::PathBuf {
+    let dir = std::env::var_os("LOCALAPPDATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("InitialGateways");
+    let _ = std::fs::create_dir_all(&dir);
+    dir.join("fleet.json")
+}
+
+fn default_fleet_json() -> String {
+    r#"[{"id":"plc_1","name":"PLC-01 · Conveyor & Magazine","vendor":"mitsubishi","model":"Mitsubishi FX5U","ip":"192.168.3.10","port":5010,"protocol":"slmp_3e_bin","scanMs":50,"enabled":true}]"#.to_string()
+}
+
+fn extract_json_array(body: &str, key: &str) -> Option<String> {
+    let pat = format!("\"{}\"", key);
+    let idx = body.find(&pat)? + pat.len();
+    let rest = &body[idx..];
+    let lb = rest.find('[')?;
+    let bytes = rest.as_bytes();
+    let mut depth = 0i32;
+    let mut in_str = false;
+    let mut escape = false;
+    for i in lb..bytes.len() {
+        let c = bytes[i] as char;
+        if in_str {
+            if escape {
+                escape = false;
+            } else if c == '\\' {
+                escape = true;
+            } else if c == '"' {
+                in_str = false;
+            }
+            continue;
+        }
+        match c {
+            '"' => in_str = true,
+            '[' => depth += 1,
+            ']' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(rest[lb..=i].to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 impl RuntimeStats {
     fn new() -> Self {
+        let saved = std::fs::read_to_string(fleet_file_path())
+            .ok()
+            .filter(|s| s.trim().starts_with('[') && s.trim().ends_with(']'))
+            .unwrap_or_else(default_fleet_json);
         Self {
             started: Instant::now(),
             total_frames: 0,
             last_latency_ms: None,
-            logs: VecDeque::with_capacity(24),
+            logs: VecDeque::with_capacity(44),
+            fleet_json: saved,
+            fleet_version: 1,
+            web_origin: String::new(),
+            web_last_seen: None,
         }
     }
 
@@ -150,9 +211,15 @@ impl RuntimeStats {
         let secs = self.started.elapsed().as_secs();
         let ts = format!("{:02}:{:02}:{:02}", secs / 3600, (secs % 3600) / 60, secs % 60);
         self.logs.push_front(LogEntry { ts, ok, msg, ms });
-        while self.logs.len() > 20 {
+        while self.logs.len() > 40 {
             self.logs.pop_back();
         }
+    }
+
+    fn is_web_connected(&self) -> bool {
+        self.web_last_seen
+            .map(|t| t.elapsed().as_secs() <= 12)
+            .unwrap_or(false)
     }
 }
 
@@ -406,9 +473,70 @@ fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats) {
                 )
             })
             .collect();
+        let web_connected = st.is_web_connected();
+        let web_origin = st.web_origin.clone();
+        let fleet_version = st.fleet_version;
         format!(
-            "{{\"ok\":true,\"uptimeSec\":{},\"activeConnections\":{},\"totalFrames\":{},\"lastLatencyMs\":{},\"logs\":[{}]}}",
-            uptime, active_conns, st.total_frames, last_ms, logs_json.join(",")
+            "{{\"ok\":true,\"uptimeSec\":{},\"activeConnections\":{},\"totalFrames\":{},\"lastLatencyMs\":{},\"webConnected\":{},\"webOrigin\":\"{}\",\"fleetVersion\":{},\"logs\":[{}]}}",
+            uptime, active_conns, st.total_frames, last_ms, web_connected, json_escape(&web_origin), fleet_version, logs_json.join(",")
+        )
+    } else if path == "/api/fleet" {
+        if method == "POST" {
+            let origin = json_str(body, "origin").unwrap_or_default();
+            let source = json_str(body, "source").unwrap_or_default();
+            let mut st = stats.lock().unwrap();
+            if !origin.is_empty() && !origin.contains("127.0.0.1:18800") {
+                let was_connected = st.is_web_connected();
+                st.web_origin = origin.clone();
+                st.web_last_seen = Some(Instant::now());
+                if !was_connected {
+                    st.push_log(true, format!("เชื่อมต่อเว็บ {} สำเร็จ (ซิงก์อัตโนมัติ)", origin), None);
+                }
+            }
+            if let Some(plcs_arr) = extract_json_array(body, "plcs") {
+                if plcs_arr != st.fleet_json {
+                    st.fleet_json = plcs_arr.clone();
+                    st.fleet_version += 1;
+                    let _ = std::fs::write(fleet_file_path(), &st.fleet_json);
+                    let src_label = if !origin.is_empty() && source != "desktop" {
+                        format!("ซิงก์รายการ PLC จากเว็บ {}", origin)
+                    } else {
+                        "บันทึกการแก้ไขรายการ PLC บนแอป Gateway".to_string()
+                    };
+                    st.push_log(true, src_label, None);
+                }
+            }
+            format!(
+                "{{\"ok\":true,\"version\":{},\"webConnected\":{},\"webOrigin\":\"{}\",\"plcs\":{}}}",
+                st.fleet_version,
+                st.is_web_connected(),
+                json_escape(&st.web_origin),
+                st.fleet_json
+            )
+        } else {
+            let st = stats.lock().unwrap();
+            format!(
+                "{{\"ok\":true,\"version\":{},\"webConnected\":{},\"webOrigin\":\"{}\",\"plcs\":{}}}",
+                st.fleet_version,
+                st.is_web_connected(),
+                json_escape(&st.web_origin),
+                st.fleet_json
+            )
+        }
+    } else if path == "/api/web-ping" {
+        let origin = json_str(body, "origin").unwrap_or_default();
+        let mut st = stats.lock().unwrap();
+        if !origin.is_empty() {
+            let was_connected = st.is_web_connected();
+            st.web_origin = origin.clone();
+            st.web_last_seen = Some(Instant::now());
+            if !was_connected {
+                st.push_log(true, format!("เชื่อมต่อเว็บ {} สำเร็จ", origin), None);
+            }
+        }
+        format!(
+            "{{\"ok\":true,\"version\":{},\"webConnected\":true,\"plcs\":{}}}",
+            st.fleet_version, st.fleet_json
         )
     } else if path == "/api/network-interfaces" {
         detect_local_ips()

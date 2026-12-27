@@ -544,6 +544,10 @@
       </nav>
 
       <div class="sidebar-foot">
+        <div class="svc-box" id="webSyncBox">
+          <div class="svc-row" id="webSyncRow" style="color: rgba(255,255,255,0.65);"><span class="dot" id="webSyncDot" style="background:#94a3b8;box-shadow:none;animation:none;"></span> <span id="webSyncLabel">รอเชื่อมต่อจากเว็บ</span></div>
+          <div class="svc-sub" id="webSyncHost">initial-wcs.vercel.app</div>
+        </div>
         <div class="svc-box">
           <div class="svc-row"><span class="dot"></span> Service Online</div>
           <div class="svc-sub">127.0.0.1:18800 · <span id="sideUptime">00:00:00</span></div>
@@ -730,59 +734,100 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'initial_gateways_fleet_v1';
-
     const BRANDS = [
-      { id: 'mitsubishi', code: 'MI', name: 'Mitsubishi Electric', model: 'Mitsubishi FX5U', protocol: 'slmp', protoLabel: 'SLMP 3E Binary', port: 5010, bg: '#fee2e2', fg: '#b91c1c' },
-      { id: 'siemens', code: 'SI', name: 'Siemens SIMATIC', model: 'Siemens S7-1200', protocol: 's7', protoLabel: 'S7comm · ISO-TCP', port: 102, bg: '#ccfbf1', fg: '#0f766e' },
-      { id: 'ab_l1', code: 'AB', name: 'AB CompactLogix L1', model: 'CompactLogix 5370 L1', protocol: 'eip', protoLabel: 'EtherNet/IP · CIP', port: 44818, bg: '#ffe4e6', fg: '#be123c' },
-      { id: 'micro800', code: 'M8', name: 'Allen-Bradley Micro800', model: 'Micro850 (2080-LC50)', protocol: 'eip', protoLabel: 'EtherNet/IP · CIP', port: 44818, bg: '#ffedd5', fg: '#c2410c' },
-      { id: 'omron', code: 'OM', name: 'OMRON SYSMAC', model: 'OMRON NX1P2', protocol: 'fins', protoLabel: 'OMRON FINS/TCP', port: 9600, bg: '#dbeafe', fg: '#1d4ed8' },
-      { id: 'codesys', code: 'CO', name: 'CODESYS / Festo', model: 'CODESYS V3.5 SoftPLC', protocol: 'opcua', protoLabel: 'OPC UA', port: 4840, bg: '#ede9fe', fg: '#6d28d9' },
+      { id: 'mitsubishi', code: 'MI', name: 'Mitsubishi Electric', model: 'Mitsubishi FX5U', protocol: 'slmp_3e_bin', protoShort: 'slmp', protoLabel: 'SLMP 3E Binary', port: 5010, bg: '#fee2e2', fg: '#b91c1c' },
+      { id: 'siemens', code: 'SI', name: 'Siemens SIMATIC', model: 'Siemens S7-1200', protocol: 's7comm', protoShort: 's7', protoLabel: 'S7comm · ISO-TCP', port: 102, bg: '#ccfbf1', fg: '#0f766e' },
+      { id: 'ab_l1', code: 'AB', name: 'AB CompactLogix L1', model: 'CompactLogix 5370 L1', protocol: 'ethernet_ip', protoShort: 'eip', protoLabel: 'EtherNet/IP · CIP', port: 44818, bg: '#ffe4e6', fg: '#be123c' },
+      { id: 'ab_micro800', code: 'M8', name: 'Allen-Bradley Micro800', model: 'Micro850 (2080-LC50)', protocol: 'ethernet_ip', protoShort: 'eip', protoLabel: 'EtherNet/IP · CIP', port: 44818, bg: '#ffedd5', fg: '#c2410c' },
+      { id: 'omron', code: 'OM', name: 'OMRON SYSMAC', model: 'OMRON NX1P2', protocol: 'fins_tcp', protoShort: 'fins', protoLabel: 'OMRON FINS/TCP', port: 9600, bg: '#dbeafe', fg: '#1d4ed8' },
+      { id: 'codesys', code: 'CO', name: 'CODESYS / Festo', model: 'CODESYS V3.5 SoftPLC', protocol: 'opc_ua', protoShort: 'opcua', protoLabel: 'OPC UA', port: 4840, bg: '#ede9fe', fg: '#6d28d9' },
     ];
 
     const TAB_META = {
-      overview: ['ภาพรวมระบบ (Multi-PLC Gateway)', 'รองรับการเชื่อมต่อ PLC หลายเครื่องพร้อมกัน 6 แบรนด์อุตสาหกรรมมาตรฐาน'],
-      devices: ['จัดการอุปกรณ์ PLC (Multi-PLC Fleet)', 'เพิ่ม แก้ไข หรือทดสอบการเชื่อมต่อ PLC หลายแบรนด์ได้พร้อมกันในหน้าเดียว'],
+      overview: ['ภาพรวมระบบ (Multi-PLC Gateway)', 'ซิงก์รายการ PLC อัตโนมัติกับเว็บ initial-wcs.vercel.app · รองรับ 6 แบรนด์มาตรฐาน'],
+      devices: ['จัดการอุปกรณ์ PLC (Multi-PLC Fleet)', 'เพิ่ม แก้ไข หรือลบ PLC ได้ทั้งบนเว็บและในแอปนี้ — ซิงก์กันอัตโนมัติ'],
       io: ['ทดสอบ & Force I/O', 'เลือก PLC เป้าหมายเพื่อสั่งเปิด-ปิด Output และเขียนค่า Register ไปยังเครื่องจริง'],
       logs: ['บันทึก SLMP สด (Live Activity Log)', 'ติดตามแพ็กเก็ตการรับ-ส่งข้อมูลและเวลาตอบสนองแบบเรียลไทม์'],
     };
 
-    function loadFleet() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        }
-      } catch {}
-      return [
-        {
-          id: 'plc-1',
-          name: 'PLC-01 · Conveyor',
-          brandId: 'mitsubishi',
-          model: 'Mitsubishi FX5U',
-          protocol: 'slmp',
-          protoLabel: 'SLMP 3E Binary',
-          ip: '192.168.3.10',
-          port: 5010,
-          status: 'idle',
-          latencyMs: null,
-        },
-      ];
+    function brandOf(vendorId, model = '') {
+      if (vendorId === 'micro800') vendorId = 'ab_micro800';
+      const byId = BRANDS.find(b => b.id === vendorId);
+      if (byId) return byId;
+      const m = String(model).toLowerCase();
+      if (m.includes('siemens') || m.includes('s7')) return BRANDS[1];
+      if (m.includes('micro8')) return BRANDS[3];
+      if (m.includes('compactlogix') || m.includes('allen')) return BRANDS[2];
+      if (m.includes('omron')) return BRANDS[4];
+      if (m.includes('codesys') || m.includes('cecc')) return BRANDS[5];
+      return BRANDS[0];
     }
 
-    let fleet = loadFleet();
-    let selectedIoPlcId = fleet[0]?.id || '';
+    function normalizePlc(raw, prevList = []) {
+      const b = brandOf(raw.vendor || raw.brandId, raw.model);
+      const prev = prevList.find(x => x.id === raw.id);
+      return {
+        id: raw.id || ('plc_' + Date.now()),
+        name: raw.name || 'PLC-01',
+        vendor: b.id,
+        brandId: b.id,
+        model: raw.model || b.model,
+        protocol: raw.protocol || b.protocol,
+        protoShort: b.protoShort,
+        protoLabel: b.protoLabel,
+        ip: raw.ip || '192.168.3.10',
+        port: Number(raw.port) || b.port,
+        scanMs: Number(raw.scanMs) || 50,
+        enabled: raw.enabled !== false,
+        status: prev ? prev.status : 'idle',
+        latencyMs: prev ? prev.latencyMs : null,
+      };
+    }
+
+    let fleet = [normalizePlc({ id: 'plc_1', name: 'PLC-01 · Conveyor & Magazine', vendor: 'mitsubishi', model: 'Mitsubishi FX5U', ip: '192.168.3.10', port: 5010 })];
+    let lastFleetVersion = 0;
+    let selectedIoPlcId = fleet[0].id;
     const yStates = { Y0: 0, Y1: 0, Y2: 0, Y3: 0 };
 
-    function saveFleet() {
-      const clean = fleet.map(({ status, latencyMs, ...rest }) => rest);
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(clean)); } catch {}
+    async function pushFleetToServer() {
+      const clean = fleet.map(p => ({
+        id: p.id,
+        name: p.name,
+        vendor: p.vendor || p.brandId,
+        model: p.model,
+        ip: p.ip,
+        port: Number(p.port) || 5010,
+        protocol: p.protocol,
+        scanMs: Number(p.scanMs) || 50,
+        enabled: p.enabled !== false,
+      }));
+      try {
+        const res = await fetch('/api/fleet', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ source: 'desktop', plcs: clean }),
+        });
+        const d = await res.json();
+        if (d.version) lastFleetVersion = d.version;
+      } catch {}
     }
 
-    function brandOf(brandId) {
-      return BRANDS.find(b => b.id === brandId) || BRANDS[0];
+    async function pullFleetFromServer(autoTest = false) {
+      try {
+        const res = await fetch('/api/fleet');
+        const d = await res.json();
+        if (d.ok && Array.isArray(d.plcs) && d.plcs.length > 0) {
+          const prev = fleet;
+          fleet = d.plcs.map(item => normalizePlc(item, prev));
+          lastFleetVersion = d.version || lastFleetVersion;
+          renderFleet();
+          if (autoTest) testAllPlcs();
+        }
+      } catch {}
+    }
+
+    function saveFleet() {
+      pushFleetToServer();
     }
 
     function switchTab(id, btn) {
@@ -937,11 +982,12 @@
     async function testSinglePlc(id) {
       const p = fleet.find(x => x.id === id);
       if (!p) return;
+      const b = brandOf(p.vendor || p.brandId, p.model);
       try {
         const res = await fetch('/api/plc/test', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ip: p.ip, port: Number(p.port), protocol: p.protocol }),
+          body: JSON.stringify({ ip: p.ip, port: Number(p.port), protocol: b.protoShort }),
         });
         const d = await res.json();
         p.status = d.ok ? 'online' : 'offline';
@@ -992,6 +1038,32 @@
         document.getElementById('conns').textContent = d.activeConnections || 0;
         document.getElementById('frames').textContent = (d.totalFrames || 0).toLocaleString();
         document.getElementById('latency').textContent = d.lastLatencyMs != null ? `Latency: ${d.lastLatencyMs} ms` : 'Latency: —';
+
+        // Update Web App Live Sync indicator
+        const webRow = document.getElementById('webSyncRow');
+        const webDot = document.getElementById('webSyncDot');
+        const webLbl = document.getElementById('webSyncLabel');
+        const webHost = document.getElementById('webSyncHost');
+        if (d.webConnected) {
+          webRow.style.color = '#86efac';
+          webDot.style.background = '#22c55e';
+          webDot.style.boxShadow = '0 0 0 3px rgba(34,197,94,0.28)';
+          webDot.style.animation = 'pulse 2s infinite';
+          webLbl.textContent = 'ซิงก์กับเว็บอยู่';
+          webHost.textContent = (d.webOrigin || 'initial-wcs.vercel.app').replace(/^https?:\/\//, '');
+        } else {
+          webRow.style.color = 'rgba(255,255,255,0.62)';
+          webDot.style.background = '#94a3b8';
+          webDot.style.boxShadow = 'none';
+          webDot.style.animation = 'none';
+          webLbl.textContent = 'รอเชื่อมต่อจากเว็บ';
+          webHost.textContent = 'เปิดเว็บเพื่อซิงก์อัตโนมัติ';
+        }
+
+        // Auto-pull if the Web App updated the PLC fleet!
+        if (d.fleetVersion && d.fleetVersion !== lastFleetVersion) {
+          pullFleetFromServer(true);
+        }
 
         const logs = d.logs || [];
         document.getElementById('logCount').textContent = logs.length;
@@ -1071,10 +1143,9 @@
     }
 
     renderBrandGrid();
-    renderFleet();
+    pullFleetFromServer(true);
     loadNics();
     refreshStatus();
-    testAllPlcs();
     setInterval(refreshStatus, 1000);
   </script>
 </body>

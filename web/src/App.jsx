@@ -23,6 +23,8 @@ import {
   savePlcConfig,
   computeSimPlcValue,
   getGatewayEndpoint,
+  syncFleetToGateway,
+  pingGatewayHeartbeat,
 } from './plcConfig.js';
 import {
   loadSavedColors,
@@ -119,6 +121,21 @@ export default function App() {
   // plcSyncMode: 'sim_to_plc' (Sim mirrors X/Y/D -> FX5U) | 'plc_to_sim' (FX5U Y/D drives Sim & reads X/D100) | 'off'
   const [plcModalOpen, setPlcModalOpen] = useState(false);
   const [plcConfig, setPlcConfig] = useState(() => loadPlcConfig());
+
+  // Live 2-way sync of Web PLC Fleet -> local Initial_Gateways.exe + 4s Heartbeat
+  useEffect(() => {
+    if (!authUser) return;
+    syncFleetToGateway(plcConfig.plcs, plcConfig.gatewayUrl);
+  }, [authUser, plcConfig.plcs, plcConfig.gatewayUrl]);
+
+  useEffect(() => {
+    if (!authUser) return;
+    pingGatewayHeartbeat(plcConfig.gatewayUrl);
+    const id = setInterval(() => {
+      pingGatewayHeartbeat(plcConfig.gatewayUrl);
+    }, 4000);
+    return () => clearInterval(id);
+  }, [authUser, plcConfig.gatewayUrl]);
   const [plcSyncMode, setPlcSyncMode] = useState('sim_to_plc');
   const [plcSyncStatus, setPlcSyncStatus] = useState({ state: 'idle', latencyMs: null, err: '' });
   const lastPlcSentRef = useRef({});
