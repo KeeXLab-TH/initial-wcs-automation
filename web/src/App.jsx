@@ -17,7 +17,13 @@ import {
   syncUserProfile,
   isProfileExpired,
   purgeUserAccount,
+  fetchAllProjects,
 } from './firebase.js';
+import {
+  DEFAULT_BUILTIN_PROJECT,
+  parseRoute,
+  navigateTo,
+} from './router.js';
 import {
   loadPlcConfig,
   savePlcConfig,
@@ -44,6 +50,70 @@ export default function App() {
   const [adminModalOpen, setAdminModalOpen] = useState(false);
   const [activeProject, setActiveProject] = useState(null);
   const [projectsRefreshKey, setProjectsRefreshKey] = useState(0);
+  const [gatewayRouteTarget, setGatewayRouteTarget] = useState({ plcId: null, subTab: 'list' });
+  const routeRestoredRef = useRef(false);
+
+  // Resolve a project object by ID (supports built-in default station + Firestore custom projects)
+  const resolveProjectById = async (projectId) => {
+    if (!projectId) return null;
+    if (projectId === DEFAULT_BUILTIN_PROJECT.id) return DEFAULT_BUILTIN_PROJECT;
+    try {
+      const list = await fetchAllProjects();
+      const found = list.find((p) => p.id === projectId);
+      if (found) return found;
+    } catch {
+      // ignore
+    }
+    return DEFAULT_BUILTIN_PROJECT;
+  };
+
+  // Apply a parsed URL route into React view state (used on initial refresh & browser Back/Forward)
+  const applyRouteState = async (route, canAdmin) => {
+    if (route.page === 'project' && route.projectId) {
+      const proj = await resolveProjectById(route.projectId);
+      setActiveProject(proj);
+      if (route.tab === 'telemetry' || route.tab === 'paint' || route.tab === 'hmi') {
+        setActiveTab(route.tab);
+      }
+      setPlcModalOpen(false);
+      setAdminModalOpen(false);
+      return;
+    }
+    if (route.page === 'gateways') {
+      if (route.fromProjectId) {
+        const proj = await resolveProjectById(route.fromProjectId);
+        setActiveProject(proj);
+      } else {
+        setActiveProject(null);
+      }
+      setGatewayRouteTarget({ plcId: route.plcId || null, subTab: route.subTab || 'list' });
+      setAdminModalOpen(false);
+      setPlcModalOpen(true);
+      return;
+    }
+    if (route.page === 'admin') {
+      if (canAdmin) {
+        if (route.fromProjectId) {
+          const proj = await resolveProjectById(route.fromProjectId);
+          setActiveProject(proj);
+        } else {
+          setActiveProject(null);
+        }
+        setPlcModalOpen(false);
+        setAdminModalOpen(true);
+      } else {
+        setActiveProject(null);
+        setPlcModalOpen(false);
+        setAdminModalOpen(false);
+        navigateTo({ page: 'home' }, { replace: true });
+      }
+      return;
+    }
+    setActiveProject(null);
+    setPlcModalOpen(false);
+    setAdminModalOpen(false);
+    navigateTo({ page: 'home' }, { replace: true });
+  };
 
   const refreshMyProfile = async (u = auth.currentUser) => {
     if (!u) return;
@@ -99,13 +169,110 @@ export default function App() {
 
   const handleLogout = async () => {
     setAdminModalOpen(false);
+    setPlcModalOpen(false);
     setActiveProject(null);
+    routeRestoredRef.current = false;
+    navigateTo({ page: 'login' }, { replace: true });
     try {
       await signOut(auth);
     } catch {
       // ignore
     }
   };
+
+  // URL Navigation helpers (every screen gets its own persistent URL!)
+  const openProjectPage = (proj) => {
+    if (!proj) return;
+    setActiveProject(proj);
+    setPlcModalOpen(false);
+    setAdminModalOpen(false);
+    navigateTo({ page: 'project', projectId: proj.id, tab: activeTab });
+  };
+
+  const goHomePage = () => {
+    setActiveProject(null);
+    setPlcModalOpen(false);
+    setAdminModalOpen(false);
+    navigateTo({ page: 'home' });
+  };
+
+  const openGatewaysPage = () => {
+    setGatewayRouteTarget({ plcId: null, subTab: 'list' });
+    setAdminModalOpen(false);
+    setPlcModalOpen(true);
+    navigateTo({ page: 'gateways', fromProjectId: activeProject?.id || null });
+  };
+
+  const closeGatewaysPage = () => {
+    setPlcModalOpen(false);
+    if (activeProject) {
+      navigateTo({ page: 'project', projectId: activeProject.id, tab: activeTab });
+    } else {
+      navigateTo({ page: 'home' });
+    }
+  };
+
+  const handleGatewaysSubRoute = (plcId, subTab) => {
+    navigateTo(
+      { page: 'gateways', plcId, subTab, fromProjectId: activeProject?.id || null },
+      { replace: false }
+    );
+  };
+
+  const openAdminPage = () => {
+    setPlcModalOpen(false);
+    setAdminModalOpen(true);
+    navigateTo({ page: 'admin', fromProjectId: activeProject?.id || null });
+  };
+
+  const closeAdminPage = () => {
+    setAdminModalOpen(false);
+    setProjectsRefreshKey((k) => k + 1);
+    if (activeProject) {
+      navigateTo({ page: 'project', projectId: activeProject.id, tab: activeTab });
+    } else {
+      navigateTo({ page: 'home' });
+    }
+  };
+
+  const handleSelectInspectorTab = (tab) => {
+    setActiveTab(tab);
+    if (activeProject) {
+      navigateTo({ page: 'project', projectId: activeProject.id, tab }, { replace: true });
+    }
+  };
+
+  // Restore exact URL on refresh (F5) once Firebase auth resolves + handle Browser Back/Forward
+  useEffect(() => {
+    if (!authReady) return;
+    if (!authUser) {
+      routeRestoredRef.current = false;
+      if (window.location.pathname !== '/login') {
+        navigateTo({ page: 'login' }, { replace: true });
+      }
+      return;
+    }
+    const canAdmin = (userProfile?.role || 'student') === 'admin';
+    const approved = canAdmin || (userProfile?.status || 'pending') === 'active';
+    if (!approved) return;
+
+    if (!routeRestoredRef.current) {
+      routeRestoredRef.current = true;
+      const route = parseRoute();
+      if (route.page === 'login') {
+        navigateTo({ page: 'home' }, { replace: true });
+      } else {
+        applyRouteState(route, canAdmin);
+      }
+    }
+
+    const onPop = () => {
+      applyRouteState(parseRoute(), canAdmin);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authReady, authUser, userProfile]);
 
   const simRef = useRef(null);
   const snapshotRef = useRef(null);
@@ -680,28 +847,28 @@ export default function App() {
           authUser={authUser}
           isAdmin={isAdmin}
           refreshKey={projectsRefreshKey}
-          onOpenProject={(proj) => setActiveProject(proj)}
-          onOpenAdmin={() => setAdminModalOpen(true)}
-          onOpenPlcModal={() => setPlcModalOpen(true)}
+          onOpenProject={openProjectPage}
+          onOpenAdmin={openAdminPage}
+          onOpenPlcModal={openGatewaysPage}
           onLogout={handleLogout}
         />
 
         <PlcConfigModal
           open={plcModalOpen}
-          onClose={() => setPlcModalOpen(false)}
+          onClose={closeGatewaysPage}
           plcConfig={plcConfig}
           onSaveConfig={handleSavePlcConfig}
           snapshot={snapshot}
+          initialPlcId={gatewayRouteTarget.plcId}
+          initialSubTab={gatewayRouteTarget.subTab}
+          onRouteChange={handleGatewaysSubRoute}
         />
 
         <AdminConsoleModal
           open={adminModalOpen}
-          onClose={() => {
-            setAdminModalOpen(false);
-            setProjectsRefreshKey((k) => k + 1);
-          }}
+          onClose={closeAdminPage}
           currentUser={userProfile || authUser}
-          onSelectProject={(proj) => setActiveProject(proj)}
+          onSelectProject={openProjectPage}
         />
       </>
     );
@@ -749,33 +916,33 @@ export default function App() {
         plcSyncStatus={plcSyncStatus}
         programmerMode={programmerMode}
         onCyclePlcSyncMode={handleCyclePlcSyncMode}
-        onOpenPlcModal={() => setPlcModalOpen(true)}
+        onOpenPlcModal={openGatewaysPage}
         userProfile={userProfile}
         isAdmin={isAdmin}
         activeProject={activeProject}
-        onGoHome={() => setActiveProject(null)}
-        onOpenAdmin={() => setAdminModalOpen(true)}
+        onGoHome={goHomePage}
+        onOpenAdmin={openAdminPage}
         onLogout={handleLogout}
       />
 
       {/* Full-Screen Admin Console (Firebase Users & Projects) */}
       <AdminConsoleModal
         open={adminModalOpen}
-        onClose={() => {
-          setAdminModalOpen(false);
-          setProjectsRefreshKey((k) => k + 1);
-        }}
+        onClose={closeAdminPage}
         currentUser={userProfile || authUser}
-        onSelectProject={(proj) => setActiveProject(proj)}
+        onSelectProject={openProjectPage}
       />
 
       {/* Full-Screen Mitsubishi FX5U PLC Connection & I/O Mapping Modal */}
       <PlcConfigModal
         open={plcModalOpen}
-        onClose={() => setPlcModalOpen(false)}
+        onClose={closeGatewaysPage}
         plcConfig={plcConfig}
         onSaveConfig={handleSavePlcConfig}
         snapshot={snapshot}
+        initialPlcId={gatewayRouteTarget.plcId}
+        initialSubTab={gatewayRouteTarget.subTab}
+        onRouteChange={handleGatewaysSubRoute}
       />
 
       {/* Floating Collapsible Right Inspector Drawer */}
@@ -797,7 +964,7 @@ export default function App() {
             <button
               type="button"
               className={`inspector-tab ${activeTab === 'hmi' ? 'active' : ''}`}
-              onClick={() => setActiveTab('hmi')}
+              onClick={() => handleSelectInspectorTab('hmi')}
             >
               <SlidersHorizontal size={14} />
               <span>ควบคุม</span>
@@ -805,7 +972,7 @@ export default function App() {
             <button
               type="button"
               className={`inspector-tab ${activeTab === 'telemetry' ? 'active' : ''}`}
-              onClick={() => setActiveTab('telemetry')}
+              onClick={() => handleSelectInspectorTab('telemetry')}
             >
               <Activity size={14} />
               <span>สถานะ I/O</span>
@@ -813,7 +980,7 @@ export default function App() {
             <button
               type="button"
               className={`inspector-tab ${activeTab === 'paint' ? 'active' : ''}`}
-              onClick={() => setActiveTab('paint')}
+              onClick={() => handleSelectInspectorTab('paint')}
             >
               <Palette size={14} />
               <span>แต่งสี</span>
@@ -829,7 +996,7 @@ export default function App() {
                 plcConfig={plcConfig}
                 plcSyncStatus={plcSyncStatus}
                 onSelectOpMode={selectOperationMode}
-                onOpenPlcModal={() => setPlcModalOpen(true)}
+                onOpenPlcModal={openGatewaysPage}
               />
             ) : activeTab === 'telemetry' ? (
               <TelemetryPanel snapshot={snapshot} controls={controls} />

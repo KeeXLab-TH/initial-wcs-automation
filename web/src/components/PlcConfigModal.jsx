@@ -39,6 +39,9 @@ export default function PlcConfigModal({
   plcConfig,
   onSaveConfig,
   snapshot,
+  initialPlcId = null,
+  initialSubTab = 'list',
+  onRouteChange,
 }) {
   const [draft, setDraft] = useState(plcConfig);
   const [selectedPlcId, setSelectedPlcId] = useState(plcConfig?.plcs?.[0]?.id || 'plc_1');
@@ -124,20 +127,37 @@ export default function PlcConfigModal({
     );
   };
 
-  // Sync draft, start on Device List hub, detect PC Ethernet IP & auto-ping PLCs when modal opens
+  // Sync draft, restore URL sub-view (list | mapping | testio), detect PC Ethernet IP & auto-ping PLCs
   useEffect(() => {
     if (open) {
       setDraft(plcConfig);
-      setModalView('list');
-      setSelectedPlcId((prev) =>
-        plcConfig.plcs.some((p) => p.id === prev) ? prev : plcConfig.plcs[0]?.id || ''
-      );
+      if (initialPlcId && plcConfig.plcs.some((p) => p.id === initialPlcId)) {
+        setSelectedPlcId(initialPlcId);
+        setModalView('detail');
+        setStudioTab(initialSubTab === 'testio' ? 'testio' : 'mapping');
+      } else {
+        setModalView('list');
+        setSelectedPlcId((prev) =>
+          plcConfig.plcs.some((p) => p.id === prev) ? prev : plcConfig.plcs[0]?.id || ''
+        );
+      }
       fetchLocalAdapters();
       probeAllPlcs(plcConfig.plcs, plcConfig.localIp, plcConfig.gatewayUrl);
       syncFleetToGateway(plcConfig.plcs, plcConfig.gatewayUrl).then((r) => setGwAppOnline(!!r.connected));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, initialPlcId, initialSubTab]);
+
+  // Keep browser URL in sync with Gateways sub-views (/gateways | /gateways/:id | /gateways/:id/test)
+  useEffect(() => {
+    if (!open || !onRouteChange) return;
+    if (modalView === 'detail' && selectedPlcId) {
+      onRouteChange(selectedPlcId, studioTab);
+    } else {
+      onRouteChange(null, 'list');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, modalView, selectedPlcId, studioTab]);
 
   // Auto-push draft PLC list changes to Initial_Gateways.exe immediately
   useEffect(() => {
