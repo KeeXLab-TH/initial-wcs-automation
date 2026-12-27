@@ -410,18 +410,72 @@ fn write_http(stream: &mut TcpStream, status: &str, content_type: &str, body: &[
 
 fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats) {
     let _ = stream.set_read_timeout(Some(Duration::from_millis(3000)));
-    let mut buf = vec![0u8; 32768];
-    let n = match stream.read(&mut buf) {
-        Ok(n) if n > 0 => n,
-        _ => return,
-    };
-    let req = String::from_utf8_lossy(&buf[..n]);
+    let mut raw: Vec<u8> = Vec::with_capacity(8192);
+    let mut chunk = [0u8; 4096];
+    let mut header_end: Option<usize> = None;
+    let mut content_length: usize = 0;
+
+    loop {
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => {
+                raw.extend_from_slice(&chunk[..n]);
+                if header_end.is_none() {
+                    if let Some(pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+                        let hend = pos + 4;
+                        header_end = Some(hend);
+                        let hdr_str = String::from_utf8_lossy(&raw[..hend]);
+                        for hline in hdr_str.lines() {
+                            if let Some(v) = hline.strip_prefix("Content-Length:").or_else(|| hline.strip_prefix("content-length:")) {
+                                content_length = v.trim().parse::<usize>().unwrap_or(0);
+                            }
+                        }
+                    }
+                }
+                if let Some(hend) = header_end {
+                    if raw.len() >= hend + content_length {
+                        break;
+                    }
+                }
+                if raw.len() >= 131072 {
+                    break;
+                }
+            }
+            Err(_) => break,
+        }
+    }
+
+    if raw.is_empty() {
+        return;
+    }
+
+    let req = String::from_utf8_lossy(&raw);
     let mut lines = req.lines();
     let first = lines.next().unwrap_or("");
     let mut parts = first.split_whitespace();
     let method = parts.next().unwrap_or("GET");
     let path = parts.next().unwrap_or("/").split('?').next().unwrap_or("/");
-    let body = req.split("\r\n\r\n").nth(1).unwrap_or("");
+    let (hdr_part, body) = match req.find("\r\n\r\n") {
+        Some(pos) => (&req[..pos], &req[pos + 4..]),
+        None => (req.as_ref(), ""),
+    };
+
+    // Track external Web App Origin automatically on any request (including preflight & API calls)
+    for hline in hdr_part.lines() {
+        if let Some(val) = hline.strip_prefix("Origin:").or_else(|| hline.strip_prefix("origin:")) {
+            let orig = val.trim();
+            if !orig.is_empty() && !orig.contains("127.0.0.1:18800") && !orig.contains("localhost:18800") {
+                if let Ok(mut st) = stats.lock() {
+                    let was = st.is_web_connected();
+                    st.web_origin = orig.to_string();
+                    st.web_last_seen = Some(Instant::now());
+                    if !was {
+                        st.push_log(true, format!("เชื่อมต่อเว็บ {} สำเร็จ", orig), None);
+                    }
+                }
+            }
+        }
+    }
 
     if method == "OPTIONS" {
         write_http(&mut stream, "204 No Content", "text/plain", b"");
