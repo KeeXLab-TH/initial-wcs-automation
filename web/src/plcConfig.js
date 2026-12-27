@@ -394,10 +394,11 @@ export async function syncFleetToGateway(plcs, gatewayUrl = DEFAULT_GATEWAY_URL)
 export async function pingGatewayHeartbeat(gatewayUrl = DEFAULT_GATEWAY_URL) {
   const base = String(gatewayUrl || DEFAULT_GATEWAY_URL).replace(/\/+$/, '');
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), 1500) : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 1000) : null;
   try {
-    const res = await fetch(`${base}/api/web-ping`, {
+    const res = await fetch(`${base}/api/web-ping?_t=${Date.now()}`, {
       method: 'POST',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       signal: ctrl?.signal,
       body: JSON.stringify({

@@ -183,63 +183,80 @@ export default function PlcConfigModal({
   useEffect(() => {
     if (!open) return;
     let alive = true;
+    let inFlight = false;
     let tickCount = 0;
 
     const checkGatewayLive = async () => {
-      const cur = draftRef.current;
-      const res = await pingGatewayHeartbeat(cur.gatewayUrl);
-      if (!alive) return;
+      if (inFlight || !alive) return;
+      inFlight = true;
+      try {
+        const cur = draftRef.current;
+        const res = await pingGatewayHeartbeat(cur.gatewayUrl);
+        if (!alive) return;
 
-      const wasOnline = gwOnlineRef.current;
-      const nowOnline = !!res.connected;
-      gwOnlineRef.current = nowOnline;
-      setGwAppOnline(nowOnline);
+        const wasOnline = gwOnlineRef.current;
+        const nowOnline = !!res.connected;
+        gwOnlineRef.current = nowOnline;
+        setGwAppOnline(nowOnline);
 
-      if (!wasOnline && nowOnline) {
-        // Gateway .exe just launched! Sync fleet + scan NICs + probe PLCs immediately
-        const synced = await syncFleetToGateway(cur.plcs, cur.gatewayUrl);
-        if (synced.version) lastGwVersionRef.current = synced.version;
-        fetchLocalAdapters();
-        probeAllPlcs(cur.plcs, cur.localIp, cur.gatewayUrl, { silent: false });
-      } else if (wasOnline && !nowOnline) {
-        // Gateway .exe was closed -> immediately mark PLCs offline
-        setTestState((prev) => {
-          const next = { ...prev };
-          for (const p of cur.plcs) {
-            next[p.id] = { status: 'offline', latencyMs: null, msg: 'ออฟไลน์ · ไม่พบ Initial Gateways' };
-          }
-          return next;
-        });
-      } else if (nowOnline) {
-        // 2-way sync: if user added/edited a PLC inside Initial_Gateways.exe, pull it live!
-        if (res.version && lastGwVersionRef.current && res.version > lastGwVersionRef.current && Array.isArray(res.plcs) && res.plcs.length > 0) {
-          lastGwVersionRef.current = res.version;
-          setDraft((prev) => {
-            const updated = { ...prev, plcs: res.plcs };
-            onSaveConfig(updated);
-            return updated;
+        if (!nowOnline) {
+          // Always ensure every PLC shows Offline when Initial_Gateways.exe is closed (prevents stale Online state)
+          setTestState((prev) => {
+            let changed = false;
+            const next = { ...prev };
+            for (const p of cur.plcs) {
+              if (next[p.id]?.status !== 'offline') {
+                next[p.id] = { status: 'offline', latencyMs: null, msg: 'ออฟไลน์ · ไม่พบ Initial Gateways' };
+                changed = true;
+              }
+            }
+            return changed ? next : prev;
           });
-          probeAllPlcs(res.plcs, cur.localIp, cur.gatewayUrl, { silent: true });
+        } else if (!wasOnline && nowOnline) {
+          // Gateway .exe just launched! Sync fleet + scan NICs + probe PLCs immediately
+          const synced = await syncFleetToGateway(cur.plcs, cur.gatewayUrl);
+          if (synced.version) lastGwVersionRef.current = synced.version;
+          fetchLocalAdapters();
+          probeAllPlcs(cur.plcs, cur.localIp, cur.gatewayUrl, { silent: false });
         } else {
-          if (res.version) lastGwVersionRef.current = res.version;
-          tickCount += 1;
-          if (tickCount % 3 === 0) {
-            // Silent live PLC health check every 6s (updates latency ms & cable plug/unplug)
-            probeAllPlcs(cur.plcs, cur.localIp, cur.gatewayUrl, { silent: true });
+          // 2-way sync: if user added/edited a PLC inside Initial_Gateways.exe, pull it live!
+          if (res.version && lastGwVersionRef.current && res.version > lastGwVersionRef.current && Array.isArray(res.plcs) && res.plcs.length > 0) {
+            lastGwVersionRef.current = res.version;
+            setDraft((prev) => {
+              const updated = { ...prev, plcs: res.plcs };
+              onSaveConfig(updated);
+              return updated;
+            });
+            probeAllPlcs(res.plcs, cur.localIp, cur.gatewayUrl, { silent: true });
+          } else {
+            if (res.version) lastGwVersionRef.current = res.version;
+            tickCount += 1;
+            if (tickCount % 5 === 0) {
+              // Silent live PLC health check every ~6s
+              probeAllPlcs(cur.plcs, cur.localIp, cur.gatewayUrl, { silent: true });
+            }
           }
         }
+      } finally {
+        inFlight = false;
       }
     };
 
-    const intervalId = setInterval(checkGatewayLive, 2000);
+    checkGatewayLive();
+    const intervalId = setInterval(checkGatewayLive, 1200);
     const onFocus = () => {
       checkGatewayLive();
     };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') checkGatewayLive();
+    };
     window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       alive = false;
       clearInterval(intervalId);
       window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
