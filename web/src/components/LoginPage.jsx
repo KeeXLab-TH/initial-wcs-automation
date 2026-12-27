@@ -23,6 +23,7 @@ import {
   isUsernameAvailable,
   resolveLoginEmail,
   formatAuthError,
+  beginRegistration,
 } from '../firebase.js';
 
 const REMEMBER_LOGIN_KEY = 'initial_wcs_remember_login_v1';
@@ -76,14 +77,19 @@ export default function LoginPage({ notice = '' }) {
           setLoading(false);
           return;
         }
-        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-        const display = name.trim() || username.trim();
-        await updateProfile(cred.user, { displayName: display });
-        await syncUserProfile(cred.user, {
-          displayName: display,
-          username: username.trim(),
-          isRegister: true,
-        });
+        const finishReg = beginRegistration();
+        try {
+          const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+          const display = name.trim() || username.trim();
+          await updateProfile(cred.user, { displayName: display });
+          await syncUserProfile(cred.user, {
+            displayName: display,
+            username: username.trim(),
+            isRegister: true,
+          });
+        } finally {
+          finishReg();
+        }
       } else {
         if (!identifier.trim() || !password) {
           setError('กรุณากรอกชื่อผู้ใช้ (หรืออีเมล) และรหัสผ่าน');

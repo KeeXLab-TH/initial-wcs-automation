@@ -240,13 +240,40 @@ export async function updateUserExpiry(uid, expiryOptionId) {
   return { expiryPreset: opt.id, expiryLabel: opt.label, expiresAtMs };
 }
 
+// Registration lock prevents `onAuthStateChanged` from racing ahead of `syncUserProfile(..., { isRegister: true })`
+let pendingRegPromise = null;
+
+export function beginRegistration() {
+  let resolveFn = () => {};
+  pendingRegPromise = new Promise((resolve) => {
+    resolveFn = resolve;
+  });
+  return () => {
+    resolveFn();
+    pendingRegPromise = null;
+  };
+}
+
+export async function waitForPendingRegistration() {
+  if (pendingRegPromise) {
+    try {
+      await pendingRegPromise;
+    } catch {
+      // ignore
+    }
+  }
+}
+
 // Sync user profile to Firestore `/users/{uid}` and reserve `/usernames/{usernameLower}`.
 // First user ever registered becomes 'admin' (active, never expires); all subsequent users start 'pending' until Admin approves!
 export async function syncUserProfile(user, extra = {}) {
   if (!user) return null;
+  const isNewRegistration = typeof extra === 'object' && Boolean(extra?.isRegister);
+  if (!isNewRegistration) {
+    await waitForPendingRegistration();
+  }
   const extraName = typeof extra === 'string' ? extra : extra?.displayName || '';
   const extraUsername = typeof extra === 'object' ? extra?.username || '' : '';
-  const isNewRegistration = typeof extra === 'object' && Boolean(extra?.isRegister);
   const defaultUname =
     normalizeUsername(extraUsername) ||
     normalizeUsername((user.email || '').split('@')[0].replace(/[^a-z0-9._-]/gi, '')) ||
@@ -301,8 +328,11 @@ export async function syncUserProfile(user, extra = {}) {
       return { uid: user.uid, ...existing, ...updated };
     }
 
-    // If user is logging in (NOT registering) and their Firestore doc was already deleted (expired/removed by admin)
-    if (!isNewRegistration) {
+    // If user is logging in (NOT registering, and NOT a brand-new account created < 30s ago)
+    // and their Firestore doc was already deleted (expired/removed by admin)
+    const createdMs = Date.parse(user?.metadata?.creationTime || '');
+    const isJustCreated = Number.isFinite(createdMs) && Date.now() - createdMs < 30000;
+    if (!isNewRegistration && !isJustCreated) {
       const allSnap = await getDocs(collection(db, 'users'));
       if (!allSnap.empty) {
         await purgeUserAccount(user.uid, defaultUname, true);
