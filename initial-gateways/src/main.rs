@@ -324,7 +324,8 @@ fn detect_local_ips() -> String {
             }
         }
     }
-    format!("{{\"adapters\":[{}]}}", adapters.join(","))
+    let joined = adapters.join(",");
+    format!("{{\"adapters\":[{}],\"interfaces\":[{}]}}", joined, joined)
 }
 
 fn write_http(stream: &mut TcpStream, status: &str, content_type: &str, body: &[u8]) {
@@ -414,24 +415,70 @@ fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats) {
     } else if path == "/api/plc/test" {
         let ip = json_str(body, "ip").unwrap_or_else(|| "192.168.3.10".to_string());
         let port = json_i32(body, "port").unwrap_or(5010) as u16;
-        let frame = build_slmp_read(0xA8, 0, 1, false);
-        match slmp_exchange(&pool, &stats, &ip, port, &frame) {
-            Ok((data, ms)) => {
-                let d0 = if data.len() >= 2 { i16::from_le_bytes([data[0], data[1]]) } else { 0 };
-                let msg = format!("เชื่อมต่อ {}:{} สำเร็จ · SLMP 3E OK (D0={})", ip, port, d0);
-                if let Ok(mut st) = stats.lock() {
-                    st.push_log(true, msg.clone(), Some(ms));
+        let proto = json_str(body, "protocol").unwrap_or_else(|| {
+            if port == 5010 { "slmp".to_string() } else { "tcp".to_string() }
+        }).to_ascii_lowercase();
+
+        if proto == "slmp" || port == 5010 {
+            let frame = build_slmp_read(0xA8, 0, 1, false);
+            match slmp_exchange(&pool, &stats, &ip, port, &frame) {
+                Ok((data, ms)) => {
+                    let d0 = if data.len() >= 2 { i16::from_le_bytes([data[0], data[1]]) } else { 0 };
+                    let msg = format!("เชื่อมต่อ {}:{} สำเร็จ · SLMP 3E OK (D0={})", ip, port, d0);
+                    if let Ok(mut st) = stats.lock() {
+                        st.push_log(true, msg.clone(), Some(ms));
+                    }
+                    format!(
+                        "{{\"ok\":true,\"status\":\"ready\",\"latencyMs\":{},\"msg\":\"{}\"}}",
+                        ms, json_escape(&msg)
+                    )
                 }
-                format!(
-                    "{{\"ok\":true,\"status\":\"ready\",\"latencyMs\":{},\"msg\":\"{}\"}}",
-                    ms, json_escape(&msg)
-                )
+                Err(e) => {
+                    if let Ok(mut st) = stats.lock() {
+                        st.push_log(false, e.clone(), None);
+                    }
+                    format!("{{\"ok\":false,\"status\":\"offline\",\"msg\":\"{}\"}}", json_escape(&e))
+                }
             }
-            Err(e) => {
-                if let Ok(mut st) = stats.lock() {
-                    st.push_log(false, e.clone(), None);
-                }
-                format!("{{\"ok\":false,\"status\":\"offline\",\"msg\":\"{}\"}}", json_escape(&e))
+        } else {
+            let start = Instant::now();
+            let addr_str = format!("{}:{}", ip, port);
+            let sock = addr_str
+                .to_socket_addrs()
+                .ok()
+                .and_then(|mut it| it.next());
+            match sock {
+                Some(sa) => match TcpStream::connect_timeout(&sa, Duration::from_millis(1200)) {
+                    Ok(s) => {
+                        let _ = s.shutdown(std::net::Shutdown::Both);
+                        let ms = start.elapsed().as_millis();
+                        let label = match proto.as_str() {
+                            "s7" => "S7comm (ISO-on-TCP)",
+                            "eip" => "EtherNet/IP (CIP)",
+                            "fins" => "OMRON FINS/TCP",
+                            "opcua" => "OPC UA (CODESYS)",
+                            _ => "TCP/IP",
+                        };
+                        let msg = format!("เชื่อมต่อ {}:{} สำเร็จ · {} ({} ms)", ip, port, label, ms);
+                        if let Ok(mut st) = stats.lock() {
+                            st.total_frames += 1;
+                            st.last_latency_ms = Some(ms);
+                            st.push_log(true, msg.clone(), Some(ms));
+                        }
+                        format!(
+                            "{{\"ok\":true,\"status\":\"ready\",\"latencyMs\":{},\"msg\":\"{}\"}}",
+                            ms, json_escape(&msg)
+                        )
+                    }
+                    Err(e) => {
+                        let msg = format!("เชื่อมต่อ {}:{} ไม่สำเร็จ ({})", ip, port, e);
+                        if let Ok(mut st) = stats.lock() {
+                            st.push_log(false, msg.clone(), None);
+                        }
+                        format!("{{\"ok\":false,\"status\":\"offline\",\"msg\":\"{}\"}}", json_escape(&msg))
+                    }
+                },
+                None => format!("{{\"ok\":false,\"status\":\"offline\",\"msg\":\"Invalid IP: {}\"}}", json_escape(&ip)),
             }
         }
     } else if path == "/api/plc/read" {
