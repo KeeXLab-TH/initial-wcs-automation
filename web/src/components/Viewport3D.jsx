@@ -724,13 +724,32 @@ export default function Viewport3D({
     toastTimerRef.current = setTimeout(() => setViewToast(null), 1500);
   }, []);
 
+  const scaleViewForAspect = useCallback((viewObj) => {
+    const w = typeof window !== 'undefined' ? window.innerWidth : 1200;
+    const h = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const aspect = w / Math.max(1, h);
+    if (aspect >= 0.85) return { pos: viewObj.pos, target: viewObj.target };
+    // Pull camera back on portrait mobile phones so the full 3D station fits cleanly inside the viewport
+    const factor = Math.min(1.85, Math.max(1.25, 0.92 / Math.max(0.42, aspect)));
+    const [tx, ty, tz] = viewObj.target;
+    const [px, py, pz] = viewObj.pos;
+    return {
+      pos: [
+        tx + (px - tx) * factor,
+        ty + (py - ty) * factor,
+        tz + (pz - tz) * factor,
+      ],
+      target: viewObj.target,
+    };
+  }, []);
+
   const triggerView = useCallback(
     (viewObj) => {
       setActiveView(viewObj.id);
-      cameraTargetPresetRef.current = { pos: viewObj.pos, target: viewObj.target };
+      cameraTargetPresetRef.current = scaleViewForAspect(viewObj);
       showToast(`${viewObj.label} (${viewObj.en}) • Ctrl+${viewObj.key}`);
     },
-    [showToast]
+    [showToast, scaleViewForAspect]
   );
 
   const fitToScreen = useCallback(() => {
@@ -1140,7 +1159,8 @@ export default function Viewport3D({
       25
     );
     const isoPreset = CAMERA_VIEWS.find((v) => v.id === 'iso');
-    camera.position.set(...isoPreset.pos);
+    const initFramed = scaleViewForAspect(isoPreset);
+    camera.position.set(...initFramed.pos);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -1398,8 +1418,13 @@ export default function Viewport3D({
         // Reveal the 3D scene IMMEDIATELY (0 stall!) and glide camera in smoothly
         setLoadProgress(100);
         setLoadStage('พร้อมใช้งานแล้ว');
-        camera.position.set(-0.88, 0.74, -1.08);
-        cameraTargetPresetRef.current = { pos: isoPreset.pos, target: isoPreset.target };
+        const framedIso = scaleViewForAspect(isoPreset);
+        camera.position.set(
+          framedIso.pos[0] * 1.15,
+          framedIso.pos[1] * 1.15,
+          framedIso.pos[2] * 1.15
+        );
+        cameraTargetPresetRef.current = framedIso;
 
         setTimeout(() => {
           if (disposed) return;

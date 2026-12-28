@@ -8072,8 +8072,14 @@ textarea {
    ========================================================================== */
 
 @media (max-width: 1120px) {
+  .topbar.topbar-v2 {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+  }
+
   .topbar.topbar-v2 .file-chip-v2 {
-    display: none;
+    display: none !important;
   }
 }
 
@@ -8121,29 +8127,34 @@ textarea {
 }
 
 @media (max-width: 768px) {
-  /* ── 1. 3D Simulator Topbar: Ultra-clean single-row touch layout (overrides .topbar-v2 !important) ── */
+  /* ── 1. 3D Simulator Topbar: Balanced flex single-row touch layout ── */
   .topbar.topbar-v2 {
-    top: 8px !important;
-    left: 8px !important;
-    right: 8px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    top: calc(env(safe-area-inset-top, 0px) + 8px) !important;
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
     height: 50px !important;
     padding: 0 8px !important;
     gap: 6px !important;
-    border-radius: 14px !important;
-    justify-content: space-between !important;
+    border-radius: 15px !important;
   }
 
   .topbar.topbar-v2 .topbar-left {
+    display: flex !important;
+    align-items: center !important;
     gap: 6px !important;
     min-width: 0;
     flex-shrink: 0;
   }
 
   .topbar.topbar-v2 .logo-box {
-    width: 30px !important;
-    height: 30px !important;
+    width: 32px !important;
+    height: 32px !important;
     padding: 2px !important;
-    border-radius: 8px !important;
+    border-radius: 9px !important;
   }
 
   .topbar.topbar-v2 .topbar-brand-copy,
@@ -8157,13 +8168,16 @@ textarea {
   }
 
   .topbar.topbar-v2 .topbar-right {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
     gap: 5px !important;
     flex-shrink: 0;
   }
 
   .topbar.topbar-v2 .top-btn {
     height: 34px !important;
-    padding: 0 10px !important;
+    padding: 0 11px !important;
     font-size: 12px !important;
     border-radius: 10px !important;
     gap: 5px !important;
@@ -8179,22 +8193,25 @@ textarea {
     justify-content: center !important;
   }
 
-  /* ── 2. Tool Dock -> Slim Horizontal Strip right below Topbar (NEVER collides with Bottom Sheet or Camera Bar!) ── */
+  /* ── 2. Tool Dock -> Full-width auto-sized horizontal floating pill right below Topbar ── */
   .tool-dock {
     position: fixed !important;
-    top: 64px !important;
+    top: calc(env(safe-area-inset-top, 0px) + 64px) !important;
     left: 50% !important;
     right: auto !important;
     bottom: auto !important;
     transform: translateX(-50%) !important;
+    width: auto !important;
+    height: auto !important;
     flex-direction: row !important;
     align-items: center !important;
-    max-width: calc(100vw - 16px) !important;
+    justify-content: flex-start !important;
+    max-width: calc(100vw - 20px) !important;
     overflow-x: auto !important;
     scrollbar-width: none;
-    padding: 4px 5px !important;
-    gap: 3px !important;
-    border-radius: 13px !important;
+    padding: 4px 6px !important;
+    gap: 4px !important;
+    border-radius: 14px !important;
     z-index: 24 !important;
     -webkit-overflow-scrolling: touch;
   }
@@ -8204,10 +8221,10 @@ textarea {
   }
 
   .tool-dock .dock-btn {
-    width: 32px !important;
-    height: 32px !important;
+    width: 34px !important;
+    height: 34px !important;
     flex-shrink: 0 !important;
-    border-radius: 9px !important;
+    border-radius: 10px !important;
   }
 
   .tool-dock .dock-btn svg {
@@ -8218,17 +8235,18 @@ textarea {
   .tool-dock .dock-sep {
     width: 1px !important;
     height: 18px !important;
-    margin: 0 3px !important;
+    margin: 0 2px !important;
     flex-shrink: 0 !important;
   }
 
   /* ── 3. Bottom Camera Bar: Horizontal touch-scroll pill strip ── */
   .view-bar {
-    bottom: 10px !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 12px) !important;
     left: 50% !important;
     right: auto !important;
     transform: translateX(-50%) !important;
-    max-width: calc(100vw - 16px) !important;
+    width: auto !important;
+    max-width: calc(100vw - 20px) !important;
     overflow-x: auto !important;
     scrollbar-width: none;
     padding: 4px 5px !important;
@@ -8452,7 +8470,20 @@ textarea {
   .gw-hub-stage {
     padding: 12px 12px 24px !important;
     overflow-y: auto !important;
+    overflow-x: hidden !important;
     -webkit-overflow-scrolling: touch;
+  }
+
+  .gw-hub-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .gw-section {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
   }
 
   .gw-status-bar {
@@ -8460,6 +8491,7 @@ textarea {
     align-items: stretch !important;
     gap: 10px !important;
     padding: 12px !important;
+    max-width: 100% !important;
   }
 
   .gw-status-title {
@@ -8478,8 +8510,38 @@ textarea {
 
   .gw-plc-grid,
   .gw-driver-grid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr) !important;
     gap: 10px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .gw-plc-card,
+  .gw-driver-tile {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+
+  .gw-driver-info,
+  .gw-plc-id {
+    min-width: 0 !important;
+    flex: 1 1 0% !important;
+    overflow: hidden !important;
+  }
+
+  .gw-driver-info strong,
+  .gw-driver-info span,
+  .gw-driver-info small,
+  .gw-plc-name-row strong,
+  .gw-plc-model {
+    display: block;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    max-width: 100% !important;
   }
 
   .plc-io-row {
