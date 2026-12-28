@@ -10,9 +10,12 @@ import PlcConfigModal from './components/PlcConfigModal.jsx';
 import LoginPage from './components/LoginPage.jsx';
 import HomePage from './components/HomePage.jsx';
 import AdminConsoleModal from './components/AdminConsoleModal.jsx';
-import OnboardingTourModal, { ONBOARDING_STORAGE_KEY } from './components/OnboardingTourModal.jsx';
+import OnboardingTourModal from './components/OnboardingTourModal.jsx';
 import UserGuideModal from './components/UserGuideModal.jsx';
-import SpotlightWalkthrough from './components/SpotlightWalkthrough.jsx';
+import SpotlightWalkthrough, {
+  shouldAutoShowWeeklySpotlight,
+  markWeeklySpotlightShown,
+} from './components/SpotlightWalkthrough.jsx';
 import {
   auth,
   onAuthStateChanged,
@@ -313,14 +316,6 @@ export default function App() {
       } else {
         applyRouteState(route, canAdmin);
       }
-      // Show animated First-Time Onboarding Tour once on first visit!
-      try {
-        if (!localStorage.getItem(ONBOARDING_STORAGE_KEY) && route.page !== 'guide') {
-          setTimeout(() => setTourModalOpen(true), 450);
-        }
-      } catch {
-        // ignore
-      }
     }
 
     const onPop = () => {
@@ -330,6 +325,34 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authReady, authUser, userProfile]);
+
+  // Auto-launch Interactive Spotlight Walkthrough once per week on first visit (Home & 3D Simulator)
+  useEffect(() => {
+    if (!authReady || !authUser) return;
+    const canAdmin = (userProfile?.role || 'student') === 'admin';
+    const approved = canAdmin || (userProfile?.status || 'pending') === 'active';
+    if (!approved) return;
+    if (plcModalOpen || adminModalOpen || guideModalOpen || tourModalOpen || spotlightOpen) return;
+
+    const mode = activeProject ? 'sim' : 'home';
+    if (!shouldAutoShowWeeklySpotlight(mode)) return;
+
+    const timer = setTimeout(() => {
+      markWeeklySpotlightShown(mode);
+      setSpotlightOpen(true);
+    }, 650);
+    return () => clearTimeout(timer);
+  }, [
+    authReady,
+    authUser,
+    userProfile,
+    activeProject,
+    plcModalOpen,
+    adminModalOpen,
+    guideModalOpen,
+    tourModalOpen,
+    spotlightOpen,
+  ]);
 
   const simRef = useRef(null);
   const snapshotRef = useRef(null);

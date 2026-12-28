@@ -1,6 +1,32 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, ArrowRight, ArrowLeft, Sparkles, CheckCircle2 } from 'lucide-react';
 
+// Compute ISO week key (e.g. "2026-W52") so the Spotlight Walkthrough auto-shows once per week
+export function getCurrentWeekKey(date = new Date()) {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = d.getUTCDay() || 7; // Mon=1 .. Sun=7
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+export function shouldAutoShowWeeklySpotlight(mode = 'home') {
+  try {
+    return localStorage.getItem(`initial_wcs_spotlight_week_${mode}`) !== getCurrentWeekKey();
+  } catch {
+    return false;
+  }
+}
+
+export function markWeeklySpotlightShown(mode = 'home') {
+  try {
+    localStorage.setItem(`initial_wcs_spotlight_week_${mode}`, getCurrentWeekKey());
+  } catch {
+    // ignore
+  }
+}
+
 const HOME_STEPS = [
   {
     selector: '[data-tour="home-project-card"]',
