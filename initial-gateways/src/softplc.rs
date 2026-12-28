@@ -412,6 +412,14 @@ try {{
     $outs.Add([string]$vd200)
     $vd0 = 0; $plc.GetDevice('D0', [ref]$vd0) | Out-Null
     $outs.Add([string]$vd0)
+    $vm0 = 0; $plc.GetDevice('K4M0', [ref]$vm0) | Out-Null
+    $outs.Add([string]$vm0)
+    $vm16 = 0; $plc.GetDevice('K4M16', [ref]$vm16) | Out-Null
+    $outs.Add([string]$vm16)
+    for ($d = 1; $d -le 9; $d++) {{
+      $vd = 0; $plc.GetDevice(('D' + $d), [ref]$vd) | Out-Null
+      $outs.Add([string]$vd)
+    }}
     [Console]::Out.WriteLine('OK:' + ($outs -join ','))
     [Console]::Out.Flush()
   }}
@@ -518,6 +526,19 @@ try {{
                                     }
                                     s.set_word(0xA8, 200, vals[8] as i16);
                                     s.set_word(0xA8, 0, vals[9] as i16);
+                                    if vals.len() >= 12 {
+                                        let m0_word = vals[10] as u16;
+                                        let m16_word = vals[11] as u16;
+                                        for b in 0..16 {
+                                            s.set_bit(0x90, b, ((m0_word >> b) & 1) != 0);
+                                            s.set_bit(0x90, 16 + b, ((m16_word >> b) & 1) != 0);
+                                        }
+                                    }
+                                    if vals.len() >= 21 {
+                                        for d in 1..=9usize {
+                                            s.set_word(0xA8, d as u32, vals[11 + d] as i16);
+                                        }
+                                    }
                                     s.mx_sync_count += 1;
                                     s.mx_connected = true;
                                 }
@@ -580,20 +601,34 @@ fn handle_slmp_client(mut stream: TcpStream, state: SharedSoftPlc, stop_flag: Ar
         s.active_clients += 1;
     }
 
-    let mut hdr = [0u8; 9];
+    let mut first2 = [0u8; 2];
     while !stop_flag.load(Ordering::Relaxed) {
-        match stream.read_exact(&mut hdr) {
+        match stream.read_exact(&mut first2) {
             Ok(_) => {}
             Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {
                 continue;
             }
             Err(_) => break,
         }
-        if hdr[0] != 0x50 || hdr[1] != 0x00 {
+
+        // ===== AUTO-DETECT MC PROTOCOL 1E BINARY (used by FactoryTalk Optix MELSEC FX3U driver!) =====
+        if first2[0] != 0x50 {
+            if !handle_mc1e_frame(&mut stream, first2, &state) {
+                break;
+            }
+            continue;
+        }
+        if first2[1] != 0x00 {
             break;
         }
-        let req_len = u16::from_le_bytes([hdr[7], hdr[8]]) as usize;
-        if req_len < 12 || req_len > 8192 {
+
+        // ===== MC PROTOCOL / SLMP 3E BINARY (0x50 0x00) =====
+        let mut hdr_rest = [0u8; 7];
+        if stream.read_exact(&mut hdr_rest).is_err() {
+            break;
+        }
+        let req_len = u16::from_le_bytes([hdr_rest[5], hdr_rest[6]]) as usize;
+        if req_len < 6 || req_len > 8192 {
             break;
         }
         let mut body = vec![0u8; req_len];
@@ -775,6 +810,125 @@ fn handle_slmp_client(mut stream: TcpStream, state: SharedSoftPlc, stop_flag: Ar
 
     if let Ok(mut s) = state.lock() {
         s.active_clients = s.active_clients.saturating_sub(1);
+    }
+}
+
+fn map_mc1e_dev(b0: u8, b1: u8) -> u8 {
+    match (b0, b1) {
+        (0x20, 0x58) | (0x58, 0x20) => 0x9C, // X
+        (0x20, 0x59) | (0x59, 0x20) => 0x9D, // Y
+        (0x20, 0x4D) | (0x4D, 0x20) => 0x90, // M
+        (0x20, 0x44) | (0x44, 0x20) => 0xA8, // D
+        (0x20, 0x52) | (0x52, 0x20) => 0xAF, // R
+        (0x20, 0x53) | (0x53, 0x20) => 0x98, // S
+        (0x4E, 0x54) | (0x54, 0x4E) | (0x53, 0x54) | (0x54, 0x53) => 0xC1, // TN/TS
+        (0x4E, 0x43) | (0x43, 0x4E) | (0x53, 0x43) | (0x43, 0x53) => 0xC4, // CN/CS
+        _ => 0xA8,
+    }
+}
+
+// Handles Mitsubishi MC Protocol 1E Binary frames (used by FactoryTalk Optix MELSEC FX3U Station!)
+fn handle_mc1e_frame(stream: &mut TcpStream, first2: [u8; 2], state: &SharedSoftPlc) -> bool {
+    let subhdr = first2[0];
+    match subhdr {
+        // 0x15: Read PLC Type Name (4-byte request: subhdr, pc_no, timer_lo, timer_hi)
+        0x15 => {
+            let mut timer = [0u8; 2];
+            if stream.read_exact(&mut timer).is_err() { return false; }
+            if let Ok(mut s) = state.lock() { s.total_packets += 1; }
+            // 0x95 = response subheader, 0x00 = OK, 0xF3 0x00 = FX3U/FX5U CPU code
+            stream.write_all(&[0x95, 0x00, 0xF3, 0x00]).is_ok()
+        }
+        // 0x16: Loopback Test
+        0x16 => {
+            let mut hdr = [0u8; 4]; // timer(2) + len(1) + pad(1)
+            if stream.read_exact(&mut hdr).is_err() { return false; }
+            let dlen = hdr[2] as usize;
+            let mut data = vec![0u8; dlen];
+            if dlen > 0 && stream.read_exact(&mut data).is_err() { return false; }
+            if let Ok(mut s) = state.lock() { s.total_packets += 1; }
+            let mut resp = vec![0x96, 0x00, hdr[2]];
+            resp.extend_from_slice(&data);
+            stream.write_all(&resp).is_ok()
+        }
+        // 0x00: Batch Read Bit | 0x01: Batch Read Word | 0x02: Batch Write Bit | 0x03: Batch Write Word
+        0x00 | 0x01 | 0x02 | 0x03 => {
+            let mut rest = [0u8; 10]; // timer(2) + head(4) + devcode(2) + count(1) + fixed(1)
+            if stream.read_exact(&mut rest).is_err() { return false; }
+            let head = u32::from_le_bytes([rest[2], rest[3], rest[4], rest[5]]);
+            let dev_code = map_mc1e_dev(rest[6], rest[7]);
+            let count = if rest[8] == 0 { 256usize } else { rest[8] as usize };
+
+            let mut resp_data: Vec<u8> = Vec::new();
+            match subhdr {
+                0x00 => {
+                    if let Ok(mut s) = state.lock() {
+                        s.total_packets += 1;
+                        resp_data = vec![0u8; (count + 1) / 2];
+                        for i in 0..count {
+                            if s.get_bit(dev_code, head + i as u32) {
+                                if i % 2 == 0 { resp_data[i / 2] |= 0x10; } else { resp_data[i / 2] |= 0x01; }
+                            }
+                        }
+                    }
+                }
+                0x01 => {
+                    if let Ok(mut s) = state.lock() {
+                        s.total_packets += 1;
+                        resp_data = Vec::with_capacity(count * 2);
+                        for i in 0..count {
+                            if is_bit_device_code(dev_code) {
+                                let w = read_slmp_word(&s, dev_code, head + (i as u32) * 16);
+                                resp_data.extend_from_slice(&w.to_le_bytes());
+                            } else {
+                                let w = s.get_word(dev_code, head + i as u32);
+                                resp_data.extend_from_slice(&w.to_le_bytes());
+                            }
+                        }
+                    }
+                }
+                0x02 => {
+                    let nbytes = (count + 1) / 2;
+                    let mut payload = vec![0u8; nbytes];
+                    if stream.read_exact(&mut payload).is_err() { return false; }
+                    if let Ok(mut s) = state.lock() {
+                        s.total_packets += 1;
+                        for i in 0..count {
+                            let b = payload[i / 2];
+                            let v = if i % 2 == 0 { (b & 0x10) != 0 } else { (b & 0x01) != 0 };
+                            write_slmp_bit(&mut s, dev_code, head + i as u32, v);
+                        }
+                    }
+                }
+                0x03 => {
+                    let mut payload = vec![0u8; count * 2];
+                    if stream.read_exact(&mut payload).is_err() { return false; }
+                    if let Ok(mut s) = state.lock() {
+                        s.total_packets += 1;
+                        for i in 0..count {
+                            let w = i16::from_le_bytes([payload[i * 2], payload[i * 2 + 1]]);
+                            if is_bit_device_code(dev_code) {
+                                let uw = w as u16;
+                                let base = head + (i as u32) * 16;
+                                for b in 0..16 {
+                                    write_slmp_bit(&mut s, dev_code, base + b, ((uw >> b) & 1) != 0);
+                                }
+                            } else {
+                                write_slmp_word(&mut s, dev_code, head + i as u32, w);
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+
+            let mut resp = Vec::with_capacity(2 + resp_data.len());
+            resp.push(subhdr | 0x80);
+            resp.push(0x00); // End code OK
+            resp.extend_from_slice(&resp_data);
+            stream.write_all(&resp).is_ok()
+        }
+        _ => false,
     }
 }
 
