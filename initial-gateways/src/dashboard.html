@@ -732,7 +732,18 @@
                 <strong>MX Component COM</strong>
                 <span class="splc-env-pill" id="spEnvMx">...</span>
               </div>
-              <div class="splc-env-row" style="background:#fff7ed; border-color:#fed7aa; margin-top:2px;">
+              <div class="splc-env-row" style="background:#eff6ff; border-color:#bfdbfe; gap:8px;">
+                <div style="min-width:0;">
+                  <strong style="color:#1e3a8a;">เชื่อม GX Simulator3 สด (MX Bridge)</strong>
+                  <div style="font-size:10.5px; color:#1d4ed8;" id="spMxStatus">พร้อมเชื่อม Logical Station</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                  <span style="font-size:11px;font-weight:700;color:var(--muted);">Stn</span>
+                  <input id="spMxStation" value="1" style="width:42px;height:28px;border:1px solid #cbd5e1;border-radius:8px;text-align:center;font-weight:800;font-size:12px;color:var(--navy);" />
+                  <button class="btn btn-sm btn-green" id="spBtnMx" onclick="toggleMxBridge()">เชื่อมต่อ MX</button>
+                </div>
+              </div>
+              <div class="splc-env-row" style="background:#fff7ed; border-color:#fed7aa;">
                 <div>
                   <strong style="color:#9a3412;">โปรแกรม Conveyor อัตโนมัติในตัว</strong>
                   <div style="font-size:10.5px; color:#c2410c;">ทดสอบคู่กับเว็บ 3D (PROGRAMMER MODE) ได้ทันที</div>
@@ -1403,6 +1414,7 @@
         const d = await res.json();
         if (!d.ok) return;
         spAutoDemo = !!d.autoDemoProg;
+        window.spMxActive = !!d.mx?.active;
         spBindIp = d.bindIp || '127.0.0.10';
         spBindPort = d.bindPort || 5010;
         const addr = `${spBindIp}:${spBindPort}`;
@@ -1413,7 +1425,23 @@
         document.getElementById('spPkts').textContent = (d.totalPackets || 0).toLocaleString();
         document.getElementById('spLedRun').className = 'splc-led ' + (d.cpuRun ? 'green' : 'red');
         document.getElementById('spLedSlmp').className = 'splc-led ' + (d.slmpRunning ? 'blue' : '');
-        document.getElementById('spLedGx').className = 'splc-led ' + (d.env?.gxSim3Running ? 'orange' : '');
+        document.getElementById('spLedGx').className = 'splc-led ' + (d.mx?.connected ? 'green' : (d.env?.gxSim3Running ? 'orange' : ''));
+
+        const btnMx = document.getElementById('spBtnMx');
+        const stMx = document.getElementById('spMxStatus');
+        if (btnMx && stMx) {
+          if (d.mx?.active && d.mx?.connected) {
+            btnMx.textContent = 'ตัดการเชื่อม MX';
+            btnMx.className = 'btn btn-sm btn-danger';
+            stMx.textContent = `เชื่อม Stn ${d.mx.station} สดอยู่ · Sync ${(d.mx.syncCount || 0).toLocaleString()}`;
+            stMx.style.color = '#15803d';
+          } else {
+            btnMx.textContent = 'เชื่อมต่อ MX';
+            btnMx.className = 'btn btn-sm btn-green';
+            stMx.textContent = d.mx?.msg || 'พร้อมเชื่อม Logical Station';
+            stMx.style.color = '#1d4ed8';
+          }
+        }
 
         const cardAddr = document.getElementById('spCardAddr');
         if (cardAddr) cardAddr.textContent = addr;
@@ -1449,7 +1477,30 @@
           </div>
         `).join('');
         document.getElementById('spD100').value = d.d?.D100 ?? 0;
+        const d200El = document.getElementById('spD200');
+        if (d200El && document.activeElement !== d200El) d200El.value = d.d?.D200 ?? 0;
       } catch {}
+    }
+
+    async function toggleMxBridge() {
+      const btn = document.getElementById('spBtnMx');
+      const enable = !window.spMxActive;
+      const station = Number(document.getElementById('spMxStation').value) || 1;
+      if (btn) btn.disabled = true;
+      showToast('spToast', true, enable ? `กำลังเชื่อมต่อ GX Simulator3 (Station ${station})...` : 'กำลังตัดการเชื่อมต่อ MX...');
+      try {
+        const res = await fetch('/api/softplc/mx', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enable, station }),
+        });
+        const d = await res.json();
+        showToast('spToast', !!d.ok, d.msg);
+        refreshSoftPlc();
+      } catch (e) {
+        showToast('spToast', false, 'ผิดพลาด: ' + e.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     async function startSoftPlc() {

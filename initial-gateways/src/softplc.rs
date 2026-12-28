@@ -1,9 +1,9 @@
-// Built-in Virtual Mitsubishi FX5U SoftPLC Engine (SLMP 3E Binary TCP Server + 10ms Scan Cycle + GX Simulator3 Detector)
+// Built-in Virtual Mitsubishi FX5U SoftPLC Engine (SLMP 3E Binary TCP Server + 10ms Scan Cycle + Live MX Component Bridge)
 use std::collections::HashMap;
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::windows::process::CommandExt;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -31,6 +31,12 @@ pub struct SoftPlcState {
     pub total_packets: u64,
     pub scan_count: u64,
     pub started: Instant,
+    pub mx_bridge_active: bool,
+    pub mx_connected: bool,
+    pub mx_station: i32,
+    pub mx_last_msg: String,
+    pub mx_sync_count: u64,
+    pub mx_pending_writes: Vec<(String, i32)>,
     seq_step: u8,
     seq_timer_ms: u32,
 }
@@ -51,8 +57,23 @@ impl SoftPlcState {
             total_packets: 0,
             scan_count: 0,
             started: Instant::now(),
+            mx_bridge_active: false,
+            mx_connected: false,
+            mx_station: 1,
+            mx_last_msg: "ยังไม่ได้เชื่อมต่อ MX Component".to_string(),
+            mx_sync_count: 0,
+            mx_pending_writes: Vec::new(),
             seq_step: 0,
             seq_timer_ms: 0,
+        }
+    }
+
+    pub fn queue_mx_write(&mut self, addr: String, val: i32) {
+        if self.mx_bridge_active {
+            self.mx_pending_writes.push((addr, val));
+            if self.mx_pending_writes.len() > 64 {
+                self.mx_pending_writes.remove(0);
+            }
         }
     }
 
@@ -144,6 +165,7 @@ pub type SharedSoftPlc = Arc<Mutex<SoftPlcState>>;
 pub struct SoftPlcRuntime {
     pub state: SharedSoftPlc,
     pub stop_flag: Mutex<Option<Arc<AtomicBool>>>,
+    pub mx_stop_flag: Mutex<Option<Arc<AtomicBool>>>,
     pub env: Mutex<EnvDetect>,
 }
 
@@ -152,6 +174,7 @@ impl SoftPlcRuntime {
         let rt = Arc::new(Self {
             state: Arc::new(Mutex::new(SoftPlcState::new())),
             stop_flag: Mutex::new(None),
+            mx_stop_flag: Mutex::new(None),
             env: Mutex::new(detect_melsoft_env()),
         });
 
@@ -229,6 +252,251 @@ impl SoftPlcRuntime {
         }
         fresh
     }
+
+    pub fn stop_mx_bridge(&self) {
+        if let Ok(mut g) = self.mx_stop_flag.lock() {
+            if let Some(flag) = g.take() {
+                flag.store(true, Ordering::Relaxed);
+            }
+        }
+        if let Ok(mut s) = self.state.lock() {
+            s.mx_bridge_active = false;
+            s.mx_connected = false;
+            s.mx_last_msg = "หยุดการเชื่อมต่อ MX Component แล้ว".to_string();
+        }
+    }
+
+    pub fn start_mx_bridge(&self, station: i32) -> Result<String, String> {
+        self.stop_mx_bridge();
+        thread::sleep(Duration::from_millis(80));
+
+        let env = self.rescan_env();
+        if !env.mx_component {
+            return Err("ไม่พบ MX Component บนเครื่องนี้ (กรุณาติดตั้ง MX Component ก่อน)".to_string());
+        }
+
+        // Choose 32-bit PowerShell for 32-bit ActUtlType.ActUtlType, or 64-bit for ActUtlType64
+        let is_64 = env.mx_prog_id.contains("64");
+        let ps_exe = if is_64 {
+            r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+        } else {
+            r"C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
+        };
+        let prog_id = if is_64 {
+            "ActUtlType64.ActUtlType64"
+        } else {
+            "ActUtlType.ActUtlType"
+        };
+
+        let ps_script = format!(
+r#"$ErrorActionPreference = 'Stop'
+try {{
+  $plc = New-Object -ComObject '{prog_id}'
+  $plc.ActLogicalStationNumber = {station}
+  $rc = $plc.Open()
+  if ($rc -ne 0) {{
+    [Console]::Out.WriteLine(('ERR:Open ล้มเหลว (0x{{0:X8}}) — กรุณาเปิด GX Simulator3 ให้ขึ้น RUN และเช็ค Logical Station {station}' -f $rc))
+    [Console]::Out.Flush()
+    exit 1
+  }}
+  [Console]::Out.WriteLine('READY')
+  [Console]::Out.Flush()
+  $prevX = @(-1,-1,-1,-1,-1,-1,-1,-1)
+  $prevD100 = -999999
+  while (($line = [Console]::In.ReadLine()) -ne $null) {{
+    if ($line -eq 'QUIT') {{ break }}
+    $parts = $line.Split('|')
+    $ins = $parts[0].Split(',')
+    if ($ins.Length -ge 9) {{
+      for ($i = 0; $i -lt 8; $i++) {{
+        $v = [int]$ins[$i]
+        if ($v -ne $prevX[$i]) {{
+          $plc.SetDevice(('X' + $i), $v) | Out-Null
+          $prevX[$i] = $v
+        }}
+      }}
+      $d100 = [int]$ins[8]
+      if ($d100 -ne $prevD100) {{
+        $plc.SetDevice('D100', $d100) | Out-Null
+        $prevD100 = $d100
+      }}
+    }}
+    if ($parts.Length -ge 2 -and $parts[1].Length -gt 0) {{
+      foreach ($kv in $parts[1].Split(';')) {{
+        $p = $kv.Split('=')
+        if ($p.Length -eq 2) {{
+          $plc.SetDevice($p[0], [int]$p[1]) | Out-Null
+        }}
+      }}
+    }}
+    $outs = New-Object System.Collections.Generic.List[string]
+    for ($i = 0; $i -lt 8; $i++) {{
+      $vy = 0
+      $plc.GetDevice(('Y' + $i), [ref]$vy) | Out-Null
+      $outs.Add([string]$vy)
+    }}
+    $vd200 = 0; $plc.GetDevice('D200', [ref]$vd200) | Out-Null
+    $outs.Add([string]$vd200)
+    $vd0 = 0; $plc.GetDevice('D0', [ref]$vd0) | Out-Null
+    $outs.Add([string]$vd0)
+    [Console]::Out.WriteLine('OK:' + ($outs -join ','))
+    [Console]::Out.Flush()
+  }}
+  $plc.Close() | Out-Null
+}} catch {{
+  [Console]::Out.WriteLine('ERR:' + $_.Exception.Message)
+  [Console]::Out.Flush()
+  exit 1
+}}"#,
+            prog_id = prog_id,
+            station = station
+        );
+
+        let encoded = encode_utf16le_base64(&ps_script);
+        let mut child = Command::new(ps_exe)
+            .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", &encoded])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map_err(|e| format!("ไม่สามารถเริ่ม MX Worker ได้: {}", e))?;
+
+        let mut child_stdin = child.stdin.take().ok_or("MX Worker stdin error")?;
+        let child_stdout = child.stdout.take().ok_or("MX Worker stdout error")?;
+        let mut reader = BufReader::new(child_stdout);
+
+        let mut first_line = String::new();
+        reader
+            .read_line(&mut first_line)
+            .map_err(|e| format!("อ่านผลจาก MX Component ไม่ได้: {}", e))?;
+        let first_trim = first_line.trim();
+        if first_trim != "READY" {
+            let _ = child.kill();
+            let err_txt = first_trim.strip_prefix("ERR:").unwrap_or(first_trim);
+            let msg = if err_txt.is_empty() {
+                "ไม่สามารถเปิด MX Component ได้ (ตรวจสอบว่าเปิด GX Simulator3 RUN แล้ว)".to_string()
+            } else {
+                err_txt.to_string()
+            };
+            if let Ok(mut s) = self.state.lock() {
+                s.mx_bridge_active = false;
+                s.mx_connected = false;
+                s.mx_last_msg = msg.clone();
+            }
+            return Err(msg);
+        }
+
+        let flag = Arc::new(AtomicBool::new(false));
+        let flag_clone = Arc::clone(&flag);
+        let st_clone = Arc::clone(&self.state);
+        if let Ok(mut g) = self.mx_stop_flag.lock() {
+            *g = Some(flag);
+        }
+        if let Ok(mut s) = self.state.lock() {
+            s.mx_bridge_active = true;
+            s.mx_connected = true;
+            s.mx_station = station;
+            s.auto_demo_prog = false; // Hand control over to GX Simulator3 Ladder!
+            s.mx_sync_count = 0;
+            s.mx_last_msg = format!("เชื่อมต่อ GX Simulator3 (Station {}) สำเร็จ!", station);
+        }
+
+        thread::spawn(move || {
+            let mut resp_line = String::new();
+            while !flag_clone.load(Ordering::Relaxed) {
+                let (x_str, extra_str) = {
+                    if let Ok(mut s) = st_clone.lock() {
+                        let mut xs = Vec::with_capacity(9);
+                        for i in 0..8 {
+                            xs.push(if s.get_bit(0x9C, i) { "1" } else { "0" }.to_string());
+                        }
+                        xs.push(s.get_word(0xA8, 100).to_string());
+                        let extras: Vec<String> = s
+                            .mx_pending_writes
+                            .drain(..)
+                            .map(|(a, v)| format!("{}={}", a, v))
+                            .collect();
+                        (xs.join(","), extras.join(";"))
+                    } else {
+                        break;
+                    }
+                };
+
+                let cmd = format!("{}|{}\n", x_str, extra_str);
+                if child_stdin.write_all(cmd.as_bytes()).is_err() || child_stdin.flush().is_err() {
+                    break;
+                }
+
+                resp_line.clear();
+                match reader.read_line(&mut resp_line) {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {
+                        let t = resp_line.trim();
+                        if let Some(csv) = t.strip_prefix("OK:") {
+                            let vals: Vec<i32> = csv
+                                .split(',')
+                                .map(|v| v.trim().parse::<i32>().unwrap_or(0))
+                                .collect();
+                            if vals.len() >= 10 {
+                                if let Ok(mut s) = st_clone.lock() {
+                                    for i in 0..8 {
+                                        s.set_bit(0x9D, i as u32, vals[i] != 0);
+                                    }
+                                    s.set_word(0xA8, 200, vals[8] as i16);
+                                    s.set_word(0xA8, 0, vals[9] as i16);
+                                    s.mx_sync_count += 1;
+                                    s.mx_connected = true;
+                                }
+                            }
+                        } else if let Some(err) = t.strip_prefix("ERR:") {
+                            if let Ok(mut s) = st_clone.lock() {
+                                s.mx_connected = false;
+                                s.mx_last_msg = err.to_string();
+                            }
+                            break;
+                        }
+                    }
+                }
+                thread::sleep(Duration::from_millis(30));
+            }
+            let _ = child_stdin.write_all(b"QUIT\n");
+            let _ = child_stdin.flush();
+            let _ = child.kill();
+            let _ = child.wait();
+            if let Ok(mut s) = st_clone.lock() {
+                s.mx_bridge_active = false;
+                s.mx_connected = false;
+            }
+        });
+
+        Ok(format!(
+            "เชื่อมต่อ GX Simulator3 ผ่าน MX Component (Logical Station {}) สำเร็จ! พร้อมรับ Ladder สด",
+            station
+        ))
+    }
+}
+
+fn encode_utf16le_base64(s: &str) -> String {
+    let mut bytes = Vec::with_capacity(s.len() * 2);
+    for u in s.encode_utf16() {
+        bytes.extend_from_slice(&u.to_le_bytes());
+    }
+    const TBL: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity((bytes.len() + 2) / 3 * 4);
+    let mut i = 0;
+    while i < bytes.len() {
+        let b0 = bytes[i] as u32;
+        let b1 = if i + 1 < bytes.len() { bytes[i + 1] as u32 } else { 0 };
+        let b2 = if i + 2 < bytes.len() { bytes[i + 2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TBL[((n >> 18) & 63) as usize] as char);
+        out.push(TBL[((n >> 12) & 63) as usize] as char);
+        out.push(if i + 1 < bytes.len() { TBL[((n >> 6) & 63) as usize] as char } else { '=' });
+        out.push(if i + 2 < bytes.len() { TBL[(n & 63) as usize] as char } else { '=' });
+        i += 3;
+    }
+    out
 }
 
 fn handle_slmp_client(mut stream: TcpStream, state: SharedSoftPlc, stop_flag: Arc<AtomicBool>) {

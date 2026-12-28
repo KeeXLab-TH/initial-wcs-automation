@@ -835,7 +835,7 @@ fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats, splc: Arc<soft
         let x_bits: Vec<String> = (0..8).map(|i| if s.get_bit(0x9C, i) { "1" } else { "0" }.to_string()).collect();
         let y_bits: Vec<String> = (0..8).map(|i| if s.get_bit(0x9D, i) { "1" } else { "0" }.to_string()).collect();
         format!(
-            "{{\"ok\":true,\"cpuRun\":{},\"autoDemoProg\":{},\"bindIp\":\"{}\",\"bindPort\":{},\"slmpRunning\":{},\"activeClients\":{},\"totalPackets\":{},\"scanCount\":{},\"x\":[{}],\"y\":[{}],\"d\":{{\"D0\":{},\"D100\":{},\"D200\":{}}},\"env\":{{\"gxWorks3\":{},\"gxSim3Running\":{},\"mxComponent\":{},\"mxProgId\":\"{}\"}}}}",
+            "{{\"ok\":true,\"cpuRun\":{},\"autoDemoProg\":{},\"bindIp\":\"{}\",\"bindPort\":{},\"slmpRunning\":{},\"activeClients\":{},\"totalPackets\":{},\"scanCount\":{},\"x\":[{}],\"y\":[{}],\"d\":{{\"D0\":{},\"D100\":{},\"D200\":{}}},\"mx\":{{\"active\":{},\"connected\":{},\"station\":{},\"syncCount\":{},\"msg\":\"{}\"}},\"env\":{{\"gxWorks3\":{},\"gxSim3Running\":{},\"mxComponent\":{},\"mxProgId\":\"{}\"}}}}",
             s.cpu_run,
             s.auto_demo_prog,
             json_escape(&s.bind_ip),
@@ -849,6 +849,11 @@ fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats, splc: Arc<soft
             s.get_word(0xA8, 0),
             s.get_word(0xA8, 100),
             s.get_word(0xA8, 200),
+            s.mx_bridge_active,
+            s.mx_connected,
+            s.mx_station,
+            s.mx_sync_count,
+            json_escape(&s.mx_last_msg),
             env.gx_works3,
             env.gx_sim3_running,
             env.mx_component,
@@ -902,9 +907,35 @@ fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats, splc: Arc<soft
             } else {
                 s.set_word(spec.code, num, val as i16);
             }
+            s.queue_mx_write(addr.to_ascii_uppercase(), val);
             "{\"ok\":true}".to_string()
         } else {
             format!("{{\"ok\":false,\"msg\":\"Invalid address: {}\"}}", json_escape(&addr))
+        }
+    } else if path == "/api/softplc/mx" {
+        let enable = json_bool(body, "enable").unwrap_or(true);
+        let station = json_i32(body, "station").unwrap_or(1);
+        if enable {
+            match splc.start_mx_bridge(station) {
+                Ok(msg) => {
+                    if let Ok(mut st) = stats.lock() {
+                        st.push_log(true, format!("[MX Bridge] {}", msg), None);
+                    }
+                    format!("{{\"ok\":true,\"msg\":\"{}\"}}", json_escape(&msg))
+                }
+                Err(e) => {
+                    if let Ok(mut st) = stats.lock() {
+                        st.push_log(false, format!("[MX Bridge] {}", e), None);
+                    }
+                    format!("{{\"ok\":false,\"msg\":\"{}\"}}", json_escape(&e))
+                }
+            }
+        } else {
+            splc.stop_mx_bridge();
+            if let Ok(mut st) = stats.lock() {
+                st.push_log(true, "[MX Bridge] ตัดการเชื่อมต่อ GX Simulator3 แล้ว".to_string(), None);
+            }
+            "{\"ok\":true,\"msg\":\"ตัดการเชื่อมต่อ MX Component แล้ว\"}".to_string()
         }
     } else if path == "/api/softplc/rescan" {
         let env = splc.rescan_env();
