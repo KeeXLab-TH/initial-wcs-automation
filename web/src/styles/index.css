@@ -8065,3 +8065,437 @@ textarea {
   background: rgba(148, 163, 184, 0.2);
   color: #475569;
 }
+
+/* ==========================================================================
+   UNIFIED RESPONSIVE SYSTEM — iPad / Tablet (<= 1024px) & Mobile (<= 768px)
+   Covers: Home Hub, 3D Simulator Studio, Initial Gateways, and Admin Console
+   ========================================================================== */
+
+@media (max-width: 1120px) {
+  .topbar.topbar-v2 .file-chip-v2 {
+    display: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  /* 3D Simulator: ensure full-screen viewport & clean overlay drawer on iPad */
+  .viewport-shell.is-framed,
+  .viewport-shell {
+    left: 0 !important;
+    right: 0 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  .inspector {
+    width: 340px;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 86px);
+  }
+
+  /* Initial Gateways Detail View: vertical scroll stack on iPad/Tablet */
+  .plc-detail-layout {
+    grid-template-columns: 1fr !important;
+    overflow-y: auto !important;
+    height: auto !important;
+    flex: 1;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .plc-detail-sidebar,
+  .plc-detail-main {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  /* Admin Console: 2-column KPIs on Tablet */
+  .admin-kpi-row {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  .admin-proj-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+@media (max-width: 768px) {
+  /* ── 1. 3D Simulator Topbar: Ultra-clean single-row touch layout ── */
+  .topbar.topbar-v2 {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    height: 52px;
+    padding: 0 8px;
+    gap: 6px;
+    border-radius: 15px;
+  }
+
+  .topbar.topbar-v2 .topbar-left {
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .topbar.topbar-v2 .logo-box {
+    width: 32px;
+    height: 32px;
+    padding: 2px;
+    border-radius: 9px;
+  }
+
+  .topbar.topbar-v2 .topbar-brand-copy,
+  .topbar.topbar-v2 .file-chip-v2,
+  .topbar.topbar-v2 .plc-launch-badge,
+  .topbar.topbar-v2 .plc-sync-btn span:not(.plc-sync-ms),
+  .topbar.topbar-v2 .plc-launch-btn span {
+    display: none;
+  }
+
+  .topbar.topbar-v2 .topbar-right {
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .topbar.topbar-v2 .top-btn {
+    height: 34px;
+    padding: 0 9px;
+    font-size: 12px;
+    border-radius: 10px;
+    gap: 4px;
+  }
+
+  .topbar.topbar-v2 .top-home-btn,
+  .topbar.topbar-v2 .top-icon-btn,
+  .topbar.topbar-v2 .plc-launch-btn {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .topbar.topbar-v2 .plc-sync-btn {
+    padding: 0 8px;
+  }
+
+  /* ── 2. Left Tool Dock: Compact rail so 3D canvas stays unobstructed ── */
+  .tool-dock {
+    left: 8px;
+    top: 68px;
+    transform: none;
+    padding: 4px;
+    gap: 3px;
+    border-radius: 13px;
+  }
+
+  .tool-dock .dock-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+  }
+
+  .tool-dock .dock-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .tool-dock .dock-sep {
+    margin: 2px 4px;
+  }
+
+  /* ── 3. Bottom Camera Bar: Horizontal touch-scroll pill strip ── */
+  .view-bar {
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 4px;
+    gap: 2px;
+    border-radius: 14px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .view-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .view-bar .view-btn {
+    padding: 6px 10px;
+    font-size: 11.5px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .mag-empty-banner,
+  .estop-banner {
+    bottom: 58px;
+    max-width: calc(100vw - 24px);
+    font-size: 12px;
+    padding: 8px 12px;
+  }
+
+  /* ── 4. 3D Inspector Drawer -> Mobile Bottom Sheet ── */
+  .inspector {
+    top: auto !important;
+    left: 8px !important;
+    right: 8px !important;
+    bottom: 8px !important;
+    width: auto !important;
+    max-width: none !important;
+    height: 58dvh;
+    max-height: 62dvh;
+    border-radius: 20px !important;
+    z-index: 48;
+    box-shadow: 0 -8px 34px rgba(15, 45, 92, 0.22);
+  }
+
+  .inspector-head {
+    padding: 12px 14px 8px;
+  }
+
+  .inspector-tabs {
+    margin: 0 12px 8px;
+  }
+
+  .inspector-body {
+    padding: 0 12px 16px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* ── 5. Home Project Hub: Clean Mobile Stack ── */
+  .home-v2-nav {
+    height: auto;
+    min-height: 56px;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .home-v2-brand-title {
+    font-size: 14px;
+  }
+
+  .home-v2-brand-sub,
+  .home-v2-user-info,
+  .home-v2-divider {
+    display: none !important;
+  }
+
+  .home-v2-actions {
+    gap: 6px;
+  }
+
+  .home-v2-actions .home-v2-btn {
+    height: 34px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .home-v2-actions .home-v2-btn.ghost {
+    display: none;
+  }
+
+  .home-v2-main {
+    padding: 16px 12px 24px !important;
+  }
+
+  .home-v2-head {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .home-v2-head-right {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .home-v2-search {
+    flex: 1 1 100%;
+    width: 100% !important;
+  }
+
+  .home-v2-grid {
+    grid-template-columns: 1fr !important;
+    gap: 14px;
+  }
+
+  .home-v2-footer {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+    padding: 14px 12px;
+  }
+
+  /* ── 6. Initial Gateways Modal: True Full-Screen Mobile App ── */
+  .plc-modal-backdrop {
+    padding: 0 !important;
+  }
+
+  .plc-modal-shell {
+    width: 100vw !important;
+    height: 100dvh !important;
+    max-width: 100vw !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+  }
+
+  .plc-modal-header,
+  .plc-hdr-slim {
+    flex-wrap: wrap !important;
+    height: auto !important;
+    min-height: 54px;
+    padding: 10px 12px !important;
+    gap: 8px !important;
+  }
+
+  .plc-modal-brand {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .plc-modal-brand p,
+  .plc-dl-gw-btn {
+    display: none !important;
+  }
+
+  .plc-modal-brand h2 {
+    font-size: 15px !important;
+  }
+
+  .plc-modal-actions {
+    gap: 5px !important;
+  }
+
+  .plc-hdr-btn {
+    height: 32px !important;
+    padding: 0 9px !important;
+    font-size: 12px !important;
+  }
+
+  .plc-hdr-btn:not(.primary) span {
+    display: none;
+  }
+
+  .plc-mode-switch {
+    order: 3;
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .plc-mode-switch .plc-mode-btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .gw-hub-stage {
+    padding: 14px 12px 24px !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .gw-status-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    padding: 12px !important;
+  }
+
+  .gw-status-title {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .gw-status-right {
+    justify-content: space-between;
+  }
+
+  .gw-status-right .home-v2-btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .gw-plc-grid,
+  .gw-driver-grid {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+  }
+
+  .plc-io-row {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    padding: 10px !important;
+  }
+
+  .testio-bit-grid,
+  .testio-word-grid {
+    grid-template-columns: repeat(4, 1fr) !important;
+  }
+
+  .testio-toolbar,
+  .testio-force-bar {
+    flex-wrap: wrap !important;
+  }
+
+  /* ── 7. Admin Console Modal: True Full-Screen Mobile Layout ── */
+  .admin-body {
+    padding: 12px !important;
+    gap: 12px !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .admin-kpi-row {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+  }
+
+  .admin-kpi-card {
+    padding: 10px 12px !important;
+  }
+
+  .admin-kpi-val {
+    font-size: 18px !important;
+  }
+
+  .admin-toolbar {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+
+  .admin-search {
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .admin-table-wrap {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .admin-table {
+    min-width: 680px;
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar.topbar-v2 .top-btn.danger-ghost span,
+  .topbar.topbar-v2 .top-btn.danger-active span {
+    display: none;
+  }
+
+  .topbar.topbar-v2 .top-btn.danger-ghost,
+  .topbar.topbar-v2 .top-btn.danger-active {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .testio-bit-grid,
+  .testio-word-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}

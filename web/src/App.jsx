@@ -281,7 +281,9 @@ export default function App() {
   const [wasmError, setWasmError] = useState(null);
   const [fps, setFps] = useState(60);
 
-  const [dockOpen, setDockOpen] = useState(true);
+  const [dockOpen, setDockOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth > 768 : true
+  );
   const [activeTab, setActiveTab] = useState('hmi');
 
   // External PLC (Mitsubishi FX5U TCP/IP) & I/O Studio Modal + Bi-Directional Sync
