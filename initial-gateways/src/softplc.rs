@@ -604,7 +604,7 @@ pub fn detect_melsoft_env() -> EnvDetect {
     let mut mx_prog_id = String::new();
 
     let ps = r#"
-$sim = Get-Process -Name "*GXSim*","*SimManager*" -ErrorAction SilentlyContinue
+$sim = Get-Process -Name "*FSimRun*","*FSim3*","*GXSim*","*SimManager*" -ErrorAction SilentlyContinue
 if ($sim) { Write-Output "SIM:1" } else { Write-Output "SIM:0" }
 foreach ($p in @("ActUtlType64.ActUtlType64","ActProgType64.ActProgType64","ActUtlType.ActUtlType","ActProgType.ActProgType")) {
   if (Test-Path "Registry::HKEY_CLASSES_ROOT\$p") { Write-Output "MX:$p"; break }

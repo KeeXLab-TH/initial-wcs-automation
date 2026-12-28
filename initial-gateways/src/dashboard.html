@@ -1458,8 +1458,9 @@
         gx3.textContent = d.env?.gxWorks3 ? 'ติดตั้งแล้ว ✅' : 'ไม่พบ';
         gx3.className = 'splc-env-pill ' + (d.env?.gxWorks3 ? 'ok' : 'warn');
         const sim3 = document.getElementById('spEnvSim3');
-        sim3.textContent = d.env?.gxSim3Running ? 'กำลังรัน ✅' : 'ยังไม่รัน';
-        sim3.className = 'splc-env-pill ' + (d.env?.gxSim3Running ? 'ok' : 'warn');
+        const simRunning = !!(d.env?.gxSim3Running || d.mx?.connected);
+        sim3.textContent = simRunning ? 'กำลังรัน ✅' : 'ยังไม่รัน';
+        sim3.className = 'splc-env-pill ' + (simRunning ? 'ok' : 'warn');
         const mx = document.getElementById('spEnvMx');
         mx.textContent = d.env?.mxComponent ? 'พร้อมใช้ ✅' : 'ยังไม่ติดตั้ง';
         mx.className = 'splc-env-pill ' + (d.env?.mxComponent ? 'ok' : 'warn');
