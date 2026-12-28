@@ -235,7 +235,7 @@ fn slmp_exchange(
     port: u16,
     frame: &[u8],
 ) -> Result<(Vec<u8>, u128), String> {
-    let key = format!("{}:{}", ip, port);
+    let key = format!("{}:{}", ip.trim(), port);
     let start = Instant::now();
     let mut guard = pool.lock().map_err(|_| "Pool lock error".to_string())?;
 

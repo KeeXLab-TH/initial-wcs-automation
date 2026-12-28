@@ -327,6 +327,7 @@ export function loadPlcConfig() {
     if (!parsed.gatewayUrl) parsed.gatewayUrl = DEFAULT_GATEWAY_URL;
     parsed.plcs = parsed.plcs.map((p) => ({
       ...p,
+      ip: typeof p.ip === 'string' ? p.ip.replace(/\s+/g, '') : p.ip,
       vendor: p.vendor || inferVendorFromModel(p.model),
     }));
     // Auto-migrate legacy simKey names so Analog IN (D100), Separator (Y2), Ejector (Y3) work immediately!
@@ -378,7 +379,9 @@ export async function syncFleetToGateway(plcs, gatewayUrl = DEFAULT_GATEWAY_URL)
       body: JSON.stringify({
         source: 'web',
         origin: typeof window !== 'undefined' ? window.location.origin : 'https://initial-wcs.vercel.app',
-        plcs: Array.isArray(plcs) ? plcs : [],
+        plcs: Array.isArray(plcs)
+          ? plcs.map((p) => ({ ...p, ip: typeof p.ip === 'string' ? p.ip.replace(/\s+/g, '') : p.ip }))
+          : [],
       }),
     });
     if (!res.ok) return { connected: false };

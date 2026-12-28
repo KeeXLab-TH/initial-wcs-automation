@@ -407,9 +407,13 @@ export default function PlcConfigModal({
   };
 
   const handleUpdatePlc = (id, patch) => {
+    const cleanPatch =
+      typeof patch.ip === 'string'
+        ? { ...patch, ip: patch.ip.replace(/\s+/g, '') }
+        : patch;
     setDraft((prev) => ({
       ...prev,
-      plcs: prev.plcs.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+      plcs: prev.plcs.map((p) => (p.id === id ? { ...p, ...cleanPatch } : p)),
     }));
   };
 
