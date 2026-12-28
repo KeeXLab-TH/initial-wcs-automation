@@ -568,6 +568,18 @@
       font-size: 12px; line-height: 1.6; color: #9a3412; font-weight: 600;
     }
 
+    .adm-top-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      height: 30px; padding: 0 10px; border-radius: 999px;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.85);
+      color: var(--muted); font-size: 11px; font-weight: 800;
+      cursor: pointer; transition: all 0.15s; white-space: nowrap;
+    }
+    .adm-top-btn svg { width: 13px; height: 13px; }
+    .adm-top-btn:hover { border-color: var(--blue); color: var(--blue-deep); background: #eff6ff; }
+    .adm-top-btn.active { background: #eff6ff; border-color: var(--blue); color: var(--blue-deep); }
+    .adm-top-btn.open { border-color: #bbf7d0; background: #ecfdf5; color: #15803d; }
+
     /* Admin Device Console */
     .adm-lock-wrap {
       flex: 1; display: flex; align-items: center; justify-content: center; padding: 12px;
@@ -643,11 +655,6 @@
           คู่มือการใช้งาน
           <span class="nav-badge" style="background:#dbeafe;color:#1d4ed8;">GUIDE</span>
         </button>
-        <button class="nav-item" id="navConsoleBtn" onclick="switchTab('console', this)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          Admin Console
-          <span class="nav-badge" id="admNavBadge" style="background:#ede9fe;color:#6d28d9;">LOCK</span>
-        </button>
       </nav>
 
       <div class="sidebar-foot">
@@ -676,6 +683,10 @@
           <button class="upd-pill" id="updTopPill" onclick="openUpdateModal()">
             <span class="upd-dot"></span>
             <span id="updTopLabel">มีอัปเดตใหม่</span>
+          </button>
+          <button class="adm-top-btn" id="topConsoleBtn" onclick="openAdminConsole()" title="Admin Device Console (เฉพาะผู้ดูแลระบบ)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span id="topConsoleLbl">Admin</span>
           </button>
           <div class="fleet-pill" id="fleetPill">
             <span class="fleet-dot"></span>
@@ -1294,7 +1305,7 @@
 
       <footer class="footbar">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span>Initial Gateways <strong id="footVer">v.1.5.0</strong> · Multi-PLC + FX5U SoftPLC</span>
+          <span>Initial Gateways <strong id="footVer">v.1.5.1</strong> · Multi-PLC + FX5U SoftPLC</span>
           <button class="upd-foot-btn" id="btnCheckUpd" onclick="checkForUpdates(true)">เช็คอัปเดต</button>
         </div>
         <span>พัฒนาโดย ธนภูมิ แดงประดับ · Initial WCS Automation</span>
@@ -1420,6 +1431,7 @@
     function switchTab(id, btn) {
       document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
+      document.getElementById('topConsoleBtn')?.classList.toggle('active', id === 'console');
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
       document.getElementById('tab-' + id).classList.add('active');
       document.getElementById('viewTitle').textContent = TAB_META[id][0];
@@ -2127,8 +2139,10 @@
         document.getElementById('admEmailSub').textContent = admSession.email;
         document.getElementById('consoleLockView').style.display = 'none';
         document.getElementById('consoleLiveView').style.display = 'flex';
-        const b = document.getElementById('admNavBadge');
-        if (b) { b.textContent = 'OPEN'; b.style.background = '#dcfce7'; b.style.color = '#15803d'; }
+        const tb = document.getElementById('topConsoleBtn');
+        if (tb) tb.classList.add('open');
+        const tl = document.getElementById('topConsoleLbl');
+        if (tl) tl.textContent = 'Admin ✓';
         document.getElementById('admPassIn').value = '';
         await fetchAdminDevices();
       } catch (e) {
@@ -2139,13 +2153,21 @@
       }
     }
 
+    function openAdminConsole() {
+      switchTab('console', null);
+      const tb = document.getElementById('topConsoleBtn');
+      if (tb) tb.classList.add('active');
+    }
+
     function adminConsoleLogout() {
       admSession = null;
       admDevices = [];
       document.getElementById('consoleLiveView').style.display = 'none';
       document.getElementById('consoleLockView').style.display = 'flex';
-      const b = document.getElementById('admNavBadge');
-      if (b) { b.textContent = 'LOCK'; b.style.background = '#ede9fe'; b.style.color = '#6d28d9'; }
+      const tb = document.getElementById('topConsoleBtn');
+      if (tb) tb.classList.remove('open');
+      const tl = document.getElementById('topConsoleLbl');
+      if (tl) tl.textContent = 'Admin';
     }
 
     async function fetchAdminDevices() {
