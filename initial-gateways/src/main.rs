@@ -835,12 +835,13 @@ fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats, splc: Arc<soft
         let x_bits: Vec<String> = (0..8).map(|i| if s.get_bit(0x9C, i) { "1" } else { "0" }.to_string()).collect();
         let y_bits: Vec<String> = (0..8).map(|i| if s.get_bit(0x9D, i) { "1" } else { "0" }.to_string()).collect();
         format!(
-            "{{\"ok\":true,\"cpuRun\":{},\"autoDemoProg\":{},\"bindIp\":\"{}\",\"bindPort\":{},\"slmpRunning\":{},\"activeClients\":{},\"totalPackets\":{},\"scanCount\":{},\"x\":[{}],\"y\":[{}],\"d\":{{\"D0\":{},\"D100\":{},\"D200\":{}}},\"mx\":{{\"active\":{},\"connected\":{},\"station\":{},\"syncCount\":{},\"msg\":\"{}\"}},\"env\":{{\"gxWorks3\":{},\"gxSim3Running\":{},\"mxComponent\":{},\"mxProgId\":\"{}\"}}}}",
+            "{{\"ok\":true,\"cpuRun\":{},\"autoDemoProg\":{},\"bindIp\":\"{}\",\"bindPort\":{},\"slmpRunning\":{},\"modbusRunning\":{},\"activeClients\":{},\"totalPackets\":{},\"scanCount\":{},\"x\":[{}],\"y\":[{}],\"d\":{{\"D0\":{},\"D100\":{},\"D200\":{}}},\"mx\":{{\"active\":{},\"connected\":{},\"station\":{},\"syncCount\":{},\"msg\":\"{}\"}},\"env\":{{\"gxWorks3\":{},\"gxSim3Running\":{},\"mxComponent\":{},\"mxProgId\":\"{}\"}}}}",
             s.cpu_run,
             s.auto_demo_prog,
             json_escape(&s.bind_ip),
             s.bind_port,
             s.slmp_running,
+            s.modbus_running,
             s.active_clients,
             s.total_packets,
             s.scan_count,
@@ -883,20 +884,36 @@ fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats, splc: Arc<soft
         }
         "{\"ok\":true,\"msg\":\"หยุด SoftPLC Server แล้ว\"}".to_string()
     } else if path == "/api/softplc/cpu" {
-        let mut s = splc.state.lock().unwrap();
-        if let Some(r) = json_bool(body, "cpuRun") {
-            s.cpu_run = r;
-            if let Ok(mut st) = stats.lock() {
-                st.push_log(true, format!("[SoftPLC] CPU → {}", if r { "RUN" } else { "STOP" }), None);
+        let mut msg = String::from("อัปเดตสถานะ SoftPLC แล้ว");
+        let mut need_start: Option<(String, u16)> = None;
+        {
+            let mut s = splc.state.lock().unwrap();
+            if let Some(r) = json_bool(body, "cpuRun") {
+                s.cpu_run = r;
+                if r && !s.slmp_running {
+                    need_start = Some((s.bind_ip.clone(), s.bind_port));
+                }
+                msg = if r {
+                    "เปลี่ยนสถานะ SoftPLC CPU เป็น RUN แล้ว ✅".to_string()
+                } else {
+                    "หยุดการทำงาน SoftPLC CPU (STOP) แล้ว".to_string()
+                };
+                if let Ok(mut st) = stats.lock() {
+                    st.push_log(true, format!("[SoftPLC] CPU → {}", if r { "RUN" } else { "STOP" }), None);
+                }
+            }
+            if let Some(d) = json_bool(body, "autoDemoProg") {
+                s.auto_demo_prog = d;
+                msg = format!("โปรแกรม Conveyor อัตโนมัติในตัว: {}", if d { "เปิด (ON)" } else { "ปิด (OFF)" });
+                if let Ok(mut st) = stats.lock() {
+                    st.push_log(true, format!("[SoftPLC] โปรแกรม Conveyor อัตโนมัติ: {}", if d { "ON" } else { "OFF" }), None);
+                }
             }
         }
-        if let Some(d) = json_bool(body, "autoDemoProg") {
-            s.auto_demo_prog = d;
-            if let Ok(mut st) = stats.lock() {
-                st.push_log(true, format!("[SoftPLC] โปรแกรม Conveyor อัตโนมัติ: {}", if d { "ON" } else { "OFF" }), None);
-            }
+        if let Some((ip, port)) = need_start {
+            let _ = splc.start_server(ip, port);
         }
-        "{\"ok\":true}".to_string()
+        format!("{{\"ok\":true,\"msg\":\"{}\"}}", json_escape(&msg))
     } else if path == "/api/softplc/write" {
         let addr = json_str(body, "address").unwrap_or_default();
         let val = json_i32(body, "value").unwrap_or(0);

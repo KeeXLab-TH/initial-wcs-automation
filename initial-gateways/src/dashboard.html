@@ -678,12 +678,12 @@
               </div>
               <div>
                 <div class="splc-addr-big" id="spBannerAddr">127.0.0.10:5010</div>
-                <div class="splc-meta-sm">Mitsubishi FX5U Virtual CPU · Clients: <span id="spClients">0</span> · Packets: <span id="spPkts">0</span></div>
+                <div class="splc-meta-sm">FX5U Virtual CPU · SLMP :5010 + Modbus :502 · Clients: <span id="spClients">0</span> · Packets: <span id="spPkts">0</span></div>
               </div>
             </div>
             <div class="splc-rack-actions">
-              <button class="btn btn-sm btn-green" onclick="softPlcCpu({cpuRun:true})">▶ RUN</button>
-              <button class="btn btn-sm btn-danger" onclick="softPlcCpu({cpuRun:false})">■ STOP</button>
+              <button class="btn btn-sm btn-green" id="spBtnRun" onclick="softPlcCpu({cpuRun:true})">▶ RUN</button>
+              <button class="btn btn-sm btn-danger" id="spBtnStop" onclick="softPlcCpu({cpuRun:false})">■ STOP</button>
               <button class="btn btn-sm btn-orange" onclick="addSoftPlcToFleet()">+ เพิ่มเข้า Fleet &amp; ซิงก์เว็บ</button>
             </div>
           </div>
@@ -1427,6 +1427,17 @@
         document.getElementById('spLedSlmp').className = 'splc-led ' + (d.slmpRunning ? 'blue' : '');
         document.getElementById('spLedGx').className = 'splc-led ' + (d.mx?.connected ? 'green' : (d.env?.gxSim3Running ? 'orange' : ''));
 
+        const bRun = document.getElementById('spBtnRun');
+        const bStop = document.getElementById('spBtnStop');
+        if (bRun && bStop) {
+          bRun.textContent = d.cpuRun ? '● RUN อยู่' : '▶ RUN';
+          bRun.style.opacity = d.cpuRun ? '1' : '0.82';
+          bRun.style.boxShadow = d.cpuRun ? '0 0 0 2.5px rgba(255,255,255,0.85), 0 4px 12px rgba(22,163,74,0.4)' : 'none';
+          bStop.textContent = !d.cpuRun ? '■ STOP อยู่' : '■ STOP';
+          bStop.style.opacity = !d.cpuRun ? '1' : '0.82';
+          bStop.style.boxShadow = !d.cpuRun ? '0 0 0 2.5px rgba(255,255,255,0.85), 0 4px 12px rgba(225,29,72,0.35)' : 'none';
+        }
+
         const btnMx = document.getElementById('spBtnMx');
         const stMx = document.getElementById('spMxStatus');
         if (btnMx && stMx) {
@@ -1522,8 +1533,12 @@
       refreshSoftPlc();
     }
     async function softPlcCpu(patch) {
-      await fetch('/api/softplc/cpu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
-      refreshSoftPlc();
+      try {
+        const res = await fetch('/api/softplc/cpu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
+        const d = await res.json();
+        if (d.msg) showToast('spToast', !!d.ok, d.msg);
+        refreshSoftPlc();
+      } catch (e) { showToast('spToast', false, 'เปลี่ยนสถานะไม่สำเร็จ: ' + e.message); }
     }
     function toggleSoftPlcDemo() { softPlcCpu({ autoDemoProg: !spAutoDemo }); }
     async function softPlcWrite(address, value) {

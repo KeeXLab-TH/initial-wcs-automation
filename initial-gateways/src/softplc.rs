@@ -27,6 +27,7 @@ pub struct SoftPlcState {
     pub bind_ip: String,
     pub bind_port: u16,
     pub slmp_running: bool,
+    pub modbus_running: bool,
     pub active_clients: usize,
     pub total_packets: u64,
     pub scan_count: u64,
@@ -53,6 +54,7 @@ impl SoftPlcState {
             bind_ip: "127.0.0.10".to_string(),
             bind_port: 5010,
             slmp_running: false,
+            modbus_running: false,
             active_clients: 0,
             total_packets: 0,
             scan_count: 0,
@@ -264,7 +266,38 @@ impl SoftPlcRuntime {
             }
         });
 
-        Ok(format!("เปิด Virtual FX5U SLMP 3E Server ที่ {} สำเร็จ!", bind_addr))
+        // Also start lightweight Modbus TCP Server on port 502 (for FactoryTalk Optix / Ignition / SCADA)
+        let mb_addr = format!("{}:502", if bind_addr.starts_with("0.0.0.0:") { "0.0.0.0" } else { bind_addr.split(':').next().unwrap_or("127.0.0.10") });
+        if let Ok(mb_listener) = TcpListener::bind(&mb_addr) {
+            let _ = mb_listener.set_nonblocking(true);
+            let mb_flag = self.stop_flag.lock().ok().and_then(|g| g.clone());
+            let mb_state = Arc::clone(&self.state);
+            if let Ok(mut s) = self.state.lock() {
+                s.modbus_running = true;
+            }
+            if let Some(mf) = mb_flag {
+                thread::spawn(move || {
+                    while !mf.load(Ordering::Relaxed) {
+                        match mb_listener.accept() {
+                            Ok((stream, _)) => {
+                                let st = Arc::clone(&mb_state);
+                                let sf = Arc::clone(&mf);
+                                thread::spawn(move || handle_modbus_client(stream, st, sf));
+                            }
+                            Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                                thread::sleep(Duration::from_millis(30));
+                            }
+                            Err(_) => break,
+                        }
+                    }
+                    if let Ok(mut s) = mb_state.lock() {
+                        s.modbus_running = false;
+                    }
+                });
+            }
+        }
+
+        Ok(format!("เปิด Virtual FX5U (SLMP 3E {} + Modbus TCP :502) สำเร็จ!", bind_addr))
     }
 
     pub fn stop_server(&self) {
@@ -570,9 +603,6 @@ fn handle_slmp_client(mut stream: TcpStream, state: SharedSoftPlc, stop_flag: Ar
 
         let cmd = u16::from_le_bytes([body[2], body[3]]);
         let subcmd = u16::from_le_bytes([body[4], body[5]]);
-        let head = (body[6] as u32) | ((body[7] as u32) << 8) | ((body[8] as u32) << 16);
-        let dev_code = body[9];
-        let count = u16::from_le_bytes([body[10], body[11]]) as usize;
         let is_bit = (subcmd & 0x0001) != 0;
 
         let mut resp_data: Vec<u8> = Vec::new();
@@ -581,7 +611,22 @@ fn handle_slmp_client(mut stream: TcpStream, state: SharedSoftPlc, stop_flag: Ar
         if let Ok(mut s) = state.lock() {
             s.total_packets += 1;
             match cmd {
-                0x0401 => {
+                // 0x0101: Read CPU Type Name (used by FactoryTalk Optix / SCADA MELSEC drivers on handshake)
+                0x0101 => {
+                    resp_data.extend_from_slice(b"FX5U-32MT/ES    "); // 16 ASCII bytes
+                    resp_data.extend_from_slice(&0x4A01u16.to_le_bytes()); // FX5U model code
+                }
+                // 0x0619: Loopback Self-Test
+                0x0619 => {
+                    if body.len() > 6 {
+                        resp_data.extend_from_slice(&body[6..]);
+                    }
+                }
+                // 0x0401: Batch Read (supports both bit-unit and 16-bit word-packed bit devices for SCADA!)
+                0x0401 if body.len() >= 12 => {
+                    let head = (body[6] as u32) | ((body[7] as u32) << 8) | ((body[8] as u32) << 16);
+                    let dev_code = body[9];
+                    let count = u16::from_le_bytes([body[10], body[11]]) as usize;
                     if is_bit {
                         resp_data = vec![0u8; (count + 1) / 2];
                         for i in 0..count {
@@ -593,6 +638,19 @@ fn handle_slmp_client(mut stream: TcpStream, state: SharedSoftPlc, stop_flag: Ar
                                 }
                             }
                         }
+                    } else if is_bit_device_code(dev_code) {
+                        // 16-bit word-packed read of X/Y/M/L/B/SM (used heavily by Optix Studio & Ignition)
+                        resp_data = Vec::with_capacity(count * 2);
+                        for i in 0..count {
+                            let mut w: u16 = 0;
+                            let base = head + (i as u32) * 16;
+                            for b in 0..16 {
+                                if s.get_bit(dev_code, base + b) {
+                                    w |= 1u16 << b;
+                                }
+                            }
+                            resp_data.extend_from_slice(&w.to_le_bytes());
+                        }
                     } else {
                         resp_data = Vec::with_capacity(count * 2);
                         for i in 0..count {
@@ -601,18 +659,50 @@ fn handle_slmp_client(mut stream: TcpStream, state: SharedSoftPlc, stop_flag: Ar
                         }
                     }
                 }
-                0x1401 => {
+                // 0x0403: Random Read (Word + DWord list — used by SCADA multi-tag polling)
+                0x0403 if body.len() >= 8 => {
+                    let word_cnt = body[6] as usize;
+                    let dword_cnt = body[7] as usize;
+                    let mut off = 8usize;
+                    for _ in 0..word_cnt {
+                        if off + 4 > body.len() { break; }
+                        let addr = (body[off] as u32) | ((body[off + 1] as u32) << 8) | ((body[off + 2] as u32) << 16);
+                        let code = body[off + 3];
+                        off += 4;
+                        let w = read_slmp_word(&s, code, addr);
+                        resp_data.extend_from_slice(&w.to_le_bytes());
+                    }
+                    for _ in 0..dword_cnt {
+                        if off + 4 > body.len() { break; }
+                        let addr = (body[off] as u32) | ((body[off + 1] as u32) << 8) | ((body[off + 2] as u32) << 16);
+                        let code = body[off + 3];
+                        off += 4;
+                        let w0 = read_slmp_word(&s, code, addr);
+                        let w1 = read_slmp_word(&s, code, addr + 1);
+                        resp_data.extend_from_slice(&w0.to_le_bytes());
+                        resp_data.extend_from_slice(&w1.to_le_bytes());
+                    }
+                }
+                // 0x1401: Batch Write (bit-unit, word-packed bit devices, and word devices)
+                0x1401 if body.len() >= 12 => {
+                    let head = (body[6] as u32) | ((body[7] as u32) << 8) | ((body[8] as u32) << 16);
+                    let dev_code = body[9];
+                    let count = u16::from_le_bytes([body[10], body[11]]) as usize;
                     let payload = &body[12..];
                     if is_bit {
                         for i in 0..count {
                             let b = *payload.get(i / 2).unwrap_or(&0);
                             let v = if i % 2 == 0 { (b & 0x10) != 0 } else { (b & 0x01) != 0 };
                             let addr = head + i as u32;
-                            let prev = s.get_bit(dev_code, addr);
-                            s.set_bit(dev_code, addr, v);
-                            if (dev_code != 0x9C || addr >= 8) && prev != v {
-                                if let Some(mx_name) = slmp_dev_to_mx_name(dev_code, addr) {
-                                    s.queue_mx_write(mx_name, if v { 1 } else { 0 });
+                            write_slmp_bit(&mut s, dev_code, addr, v);
+                        }
+                    } else if is_bit_device_code(dev_code) {
+                        for i in 0..count {
+                            if i * 2 + 1 < payload.len() {
+                                let w = u16::from_le_bytes([payload[i * 2], payload[i * 2 + 1]]);
+                                let base = head + (i as u32) * 16;
+                                for b in 0..16 {
+                                    write_slmp_bit(&mut s, dev_code, base + b, ((w >> b) & 1) != 0);
                                 }
                             }
                         }
@@ -620,15 +710,52 @@ fn handle_slmp_client(mut stream: TcpStream, state: SharedSoftPlc, stop_flag: Ar
                         for i in 0..count {
                             if i * 2 + 1 < payload.len() {
                                 let w = i16::from_le_bytes([payload[i * 2], payload[i * 2 + 1]]);
-                                let addr = head + i as u32;
-                                let prev = s.get_word(dev_code, addr);
-                                s.set_word(dev_code, addr, w);
-                                if (dev_code != 0xA8 || addr != 100) && prev != w {
-                                    if let Some(mx_name) = slmp_dev_to_mx_name(dev_code, addr) {
-                                        s.queue_mx_write(mx_name, w as i32);
-                                    }
-                                }
+                                write_slmp_word(&mut s, dev_code, head + i as u32, w);
                             }
+                        }
+                    }
+                }
+                // 0x1402: Random Write (Bit or Word/DWord — used by Optix Studio / SCADA tag writes)
+                0x1402 if body.len() >= 8 => {
+                    if is_bit {
+                        let cnt = body[6] as usize;
+                        let mut off = 7usize;
+                        for _ in 0..cnt {
+                            if off + 5 > body.len() { break; }
+                            let addr = (body[off] as u32) | ((body[off + 1] as u32) << 8) | ((body[off + 2] as u32) << 16);
+                            let code = body[off + 3];
+                            let v = body[off + 4] != 0;
+                            off += 5;
+                            write_slmp_bit(&mut s, code, addr, v);
+                        }
+                    } else {
+                        let word_cnt = body[6] as usize;
+                        let dword_cnt = body[7] as usize;
+                        let mut off = 8usize;
+                        for _ in 0..word_cnt {
+                            if off + 6 > body.len() { break; }
+                            let addr = (body[off] as u32) | ((body[off + 1] as u32) << 8) | ((body[off + 2] as u32) << 16);
+                            let code = body[off + 3];
+                            let w = i16::from_le_bytes([body[off + 4], body[off + 5]]);
+                            off += 6;
+                            if is_bit_device_code(code) {
+                                let uw = w as u16;
+                                for b in 0..16 {
+                                    write_slmp_bit(&mut s, code, addr + b, ((uw >> b) & 1) != 0);
+                                }
+                            } else {
+                                write_slmp_word(&mut s, code, addr, w);
+                            }
+                        }
+                        for _ in 0..dword_cnt {
+                            if off + 8 > body.len() { break; }
+                            let addr = (body[off] as u32) | ((body[off + 1] as u32) << 8) | ((body[off + 2] as u32) << 16);
+                            let code = body[off + 3];
+                            let w0 = i16::from_le_bytes([body[off + 4], body[off + 5]]);
+                            let w1 = i16::from_le_bytes([body[off + 6], body[off + 7]]);
+                            off += 8;
+                            write_slmp_word(&mut s, code, addr, w0);
+                            write_slmp_word(&mut s, code, addr + 1, w1);
                         }
                     }
                 }
@@ -646,6 +773,153 @@ fn handle_slmp_client(mut stream: TcpStream, state: SharedSoftPlc, stop_flag: Ar
         }
     }
 
+    if let Ok(mut s) = state.lock() {
+        s.active_clients = s.active_clients.saturating_sub(1);
+    }
+}
+
+fn is_bit_device_code(code: u8) -> bool {
+    matches!(code, 0x9C | 0x9D | 0x90 | 0x91 | 0x92 | 0xA0 | 0xC1 | 0xC4)
+}
+
+fn read_slmp_word(s: &SoftPlcState, code: u8, addr: u32) -> i16 {
+    if is_bit_device_code(code) {
+        let mut w: u16 = 0;
+        for b in 0..16 {
+            if s.get_bit(code, addr + b) {
+                w |= 1u16 << b;
+            }
+        }
+        w as i16
+    } else {
+        s.get_word(code, addr)
+    }
+}
+
+fn write_slmp_bit(s: &mut SoftPlcState, dev_code: u8, addr: u32, v: bool) {
+    let prev = s.get_bit(dev_code, addr);
+    s.set_bit(dev_code, addr, v);
+    if (dev_code != 0x9C || addr >= 8) && prev != v {
+        if let Some(mx_name) = slmp_dev_to_mx_name(dev_code, addr) {
+            s.queue_mx_write(mx_name, if v { 1 } else { 0 });
+        }
+    }
+}
+
+fn write_slmp_word(s: &mut SoftPlcState, dev_code: u8, addr: u32, w: i16) {
+    let prev = s.get_word(dev_code, addr);
+    s.set_word(dev_code, addr, w);
+    if (dev_code != 0xA8 || addr != 100) && prev != w {
+        if let Some(mx_name) = slmp_dev_to_mx_name(dev_code, addr) {
+            s.queue_mx_write(mx_name, w as i32);
+        }
+    }
+}
+
+// Lightweight Modbus TCP Server (Port 502) sharing the exact same FX5U SoftPLC memory
+// Coils 0..=63 -> Y0..Y77 | Discrete Inputs 0..=63 -> X0..X77 | Holding/Input Regs 0..=999 -> D0..D999
+fn handle_modbus_client(mut stream: TcpStream, state: SharedSoftPlc, stop_flag: Arc<AtomicBool>) {
+    let _ = stream.set_nodelay(true);
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
+    if let Ok(mut s) = state.lock() {
+        s.active_clients += 1;
+    }
+    let mut mbap = [0u8; 7];
+    while !stop_flag.load(Ordering::Relaxed) {
+        match stream.read_exact(&mut mbap) {
+            Ok(_) => {}
+            Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => continue,
+            Err(_) => break,
+        }
+        let len = u16::from_be_bytes([mbap[4], mbap[5]]) as usize;
+        if len < 2 || len > 512 { break; }
+        let mut pdu = vec![0u8; len - 1];
+        if stream.read_exact(&mut pdu).is_err() { break; }
+        let fc = pdu[0];
+        let mut resp_pdu: Vec<u8> = Vec::new();
+
+        if let Ok(mut s) = state.lock() {
+            s.total_packets += 1;
+            match fc {
+                // FC 01: Read Coils (Y) | FC 02: Read Discrete Inputs (X)
+                0x01 | 0x02 if pdu.len() >= 5 => {
+                    let start = u16::from_be_bytes([pdu[1], pdu[2]]) as u32;
+                    let qty = (u16::from_be_bytes([pdu[3], pdu[4]]) as usize).min(2000);
+                    let dev = if fc == 0x01 { 0x9D } else { 0x9C };
+                    let nbytes = (qty + 7) / 8;
+                    resp_pdu.push(fc);
+                    resp_pdu.push(nbytes as u8);
+                    let mut packed = vec![0u8; nbytes];
+                    for i in 0..qty {
+                        if s.get_bit(dev, start + i as u32) {
+                            packed[i / 8] |= 1u8 << (i % 8);
+                        }
+                    }
+                    resp_pdu.extend_from_slice(&packed);
+                }
+                // FC 03: Read Holding Registers (D) | FC 04: Read Input Registers (D)
+                0x03 | 0x04 if pdu.len() >= 5 => {
+                    let start = u16::from_be_bytes([pdu[1], pdu[2]]) as u32;
+                    let qty = (u16::from_be_bytes([pdu[3], pdu[4]]) as usize).min(125);
+                    resp_pdu.push(fc);
+                    resp_pdu.push((qty * 2) as u8);
+                    for i in 0..qty {
+                        let w = s.get_word(0xA8, start + i as u32);
+                        resp_pdu.extend_from_slice(&w.to_be_bytes());
+                    }
+                }
+                // FC 05: Write Single Coil (Y)
+                0x05 if pdu.len() >= 5 => {
+                    let addr = u16::from_be_bytes([pdu[1], pdu[2]]) as u32;
+                    let val = u16::from_be_bytes([pdu[3], pdu[4]]) != 0;
+                    write_slmp_bit(&mut s, 0x9D, addr, val);
+                    resp_pdu.extend_from_slice(&pdu[..5]);
+                }
+                // FC 06: Write Single Holding Register (D)
+                0x06 if pdu.len() >= 5 => {
+                    let addr = u16::from_be_bytes([pdu[1], pdu[2]]) as u32;
+                    let val = i16::from_be_bytes([pdu[3], pdu[4]]);
+                    write_slmp_word(&mut s, 0xA8, addr, val);
+                    resp_pdu.extend_from_slice(&pdu[..5]);
+                }
+                // FC 15: Write Multiple Coils (Y)
+                0x0F if pdu.len() >= 6 => {
+                    let start = u16::from_be_bytes([pdu[1], pdu[2]]) as u32;
+                    let qty = u16::from_be_bytes([pdu[3], pdu[4]]) as usize;
+                    let data = &pdu[6..];
+                    for i in 0..qty {
+                        let b = *data.get(i / 8).unwrap_or(&0);
+                        write_slmp_bit(&mut s, 0x9D, start + i as u32, ((b >> (i % 8)) & 1) != 0);
+                    }
+                    resp_pdu.extend_from_slice(&pdu[..5]);
+                }
+                // FC 16: Write Multiple Holding Registers (D)
+                0x10 if pdu.len() >= 6 => {
+                    let start = u16::from_be_bytes([pdu[1], pdu[2]]) as u32;
+                    let qty = u16::from_be_bytes([pdu[3], pdu[4]]) as usize;
+                    let data = &pdu[6..];
+                    for i in 0..qty {
+                        if i * 2 + 1 < data.len() {
+                            let w = i16::from_be_bytes([data[i * 2], data[i * 2 + 1]]);
+                            write_slmp_word(&mut s, 0xA8, start + i as u32, w);
+                        }
+                    }
+                    resp_pdu.extend_from_slice(&pdu[..5]);
+                }
+                _ => {
+                    resp_pdu.push(fc | 0x80);
+                    resp_pdu.push(0x01); // Illegal function
+                }
+            }
+        }
+
+        let mut out = Vec::with_capacity(7 + resp_pdu.len());
+        out.extend_from_slice(&mbap[0..4]); // Tx ID + Protocol ID (0x0000)
+        out.extend_from_slice(&((1 + resp_pdu.len()) as u16).to_be_bytes());
+        out.push(mbap[6]); // Unit ID
+        out.extend_from_slice(&resp_pdu);
+        if stream.write_all(&out).is_err() { break; }
+    }
     if let Ok(mut s) = state.lock() {
         s.active_clients = s.active_clients.saturating_sub(1);
     }
