@@ -1160,7 +1160,7 @@
 
       <footer class="footbar">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span>Initial Gateways <strong id="footVer">v1.3.3</strong> · Multi-PLC + FX5U SoftPLC</span>
+          <span>Initial Gateways <strong id="footVer">v.1.4.0</strong> · Multi-PLC + FX5U SoftPLC</span>
           <button class="upd-foot-btn" id="btnCheckUpd" onclick="checkForUpdates(true)">เช็คอัปเดต</button>
         </div>
         <span>พัฒนาโดย ธนภูมิ แดงประดับ · Initial WCS Automation</span>
@@ -1843,8 +1843,8 @@
         const res = await fetch('/api/update/check');
         const d = await res.json();
         if (d.currentVersion) {
-          document.getElementById('footVer').textContent = 'v' + d.currentVersion;
-          document.getElementById('updCurVer').textContent = 'v' + d.currentVersion;
+          document.getElementById('footVer').textContent = 'v.' + d.currentVersion;
+          document.getElementById('updCurVer').textContent = 'v.' + d.currentVersion;
         }
         if (!d.ok) {
           if (manual) {
@@ -1892,7 +1892,10 @@
       try {
         const res = await fetch('/api/update/install', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ downloadUrl: latestUpdateInfo.downloadUrl }),
+          body: JSON.stringify({
+            downloadUrl: latestUpdateInfo.downloadUrl,
+            latestVersion: latestUpdateInfo.latestVersion,
+          }),
         });
         const d = await res.json();
         showToast('updToast', !!d.ok, d.msg);

@@ -474,17 +474,34 @@ fn check_for_update() -> String {
     }
 }
 
-fn install_self_update(download_url: &str) -> Result<String, String> {
+fn install_self_update(download_url: &str, latest_version: &str) -> Result<String, String> {
     let cur_exe = std::env::current_exe().map_err(|e| format!("หาตำแหน่งไฟล์โปรแกรมไม่ได้: {}", e))?;
+    let cur_dir = cur_exe
+        .parent()
+        .ok_or_else(|| "หาโฟลเดอร์ของไฟล์โปรแกรมไม่ได้".to_string())?;
     let cur_str = cur_exe.to_string_lossy().to_string();
-    let new_str = format!("{}.new", cur_str);
+
+    let clean_ver = latest_version
+        .trim()
+        .trim_start_matches('v')
+        .trim_start_matches('V')
+        .trim_start_matches('.');
+    let target_name = if clean_ver.is_empty() {
+        format!("Initial Gateways v.{}.exe", APP_VERSION)
+    } else {
+        format!("Initial Gateways v.{}.exe", clean_ver)
+    };
+    let target_exe = cur_dir.join(&target_name);
+    let target_str = target_exe.to_string_lossy().to_string();
+    let tmp_str = format!("{}.tmp", target_str);
+
     let url = if download_url.starts_with("https://") {
         download_url
     } else {
         DEFAULT_DOWNLOAD_URL
     };
 
-    // Step 1: Fast download (~0.4s) via .NET WebClient and validate file size (> 500 KB) & MZ header
+    // Step 1: Fast download via .NET WebClient and validate file size (> 500 KB) & PE 'MZ' magic bytes
     let dl_ps = format!(
         "$ErrorActionPreference='Stop'; \
          $ProgressPreference='SilentlyContinue'; \
@@ -492,11 +509,15 @@ fn install_self_update(download_url: &str) -> Result<String, String> {
          $wc = New-Object System.Net.WebClient; \
          $wc.DownloadFile('{}', '{}'); \
          $fi = Get-Item '{}'; \
-         if ($fi.Length -lt 500000) {{ Remove-Item -Force '{}'; throw 'Downloaded file too small' }}",
+         if ($fi.Length -lt 500000) {{ Remove-Item -Force '{}'; throw 'Downloaded file too small' }}; \
+         $b = [System.IO.File]::ReadAllBytes('{}'); \
+         if ($b[0] -ne 0x4D -or $b[1] -ne 0x5A) {{ Remove-Item -Force '{}'; throw 'Invalid EXE header' }}",
         url.replace('\'', "''"),
-        new_str.replace('\'', "''"),
-        new_str.replace('\'', "''"),
-        new_str.replace('\'', "''")
+        tmp_str.replace('\'', "''"),
+        tmp_str.replace('\'', "''"),
+        tmp_str.replace('\'', "''"),
+        tmp_str.replace('\'', "''"),
+        tmp_str.replace('\'', "''")
     );
     let out = Command::new("powershell")
         .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &dl_ps])
@@ -508,24 +529,42 @@ fn install_self_update(download_url: &str) -> Result<String, String> {
         return Err(format!("ดาวน์โหลดอัปเดตล้มเหลว: {}", err));
     }
 
-    // Step 2: Spawn detached hidden helper to wait for exit, swap .exe in-place, and relaunch!
-    let swap_ps = format!(
-        "Start-Sleep -Milliseconds 1600; \
-         for ($i=0; $i -lt 20; $i++) {{ \
-           try {{ Move-Item -Force '{}' '{}'; break }} catch {{ Start-Sleep -Milliseconds 400 }} \
-         }}; \
-         Start-Process '{}'",
-        new_str.replace('\'', "''"),
-        cur_str.replace('\'', "''"),
-        cur_str.replace('\'', "''")
+    // Step 2: Write a detached %TEMP%\igw_self_update.cmd that waits until the old .exe is deleted,
+    // atomically moves .tmp -> "Initial Gateways v.<new>.exe", launches it, and cleans itself up!
+    let temp_dir = std::env::temp_dir();
+    let bat_path = temp_dir.join("igw_self_update.cmd");
+    let bat_content = format!(
+        "@echo off\r\n\
+         chcp 65001 >nul\r\n\
+         set \"OLD={}\"\r\n\
+         set \"TMP={}\"\r\n\
+         set \"NEW={}\"\r\n\
+         set /a tries=0\r\n\
+         :waitdel\r\n\
+         timeout /t 1 /nobreak >nul\r\n\
+         del /f /q \"%OLD%\" 2>nul\r\n\
+         if exist \"%OLD%\" (\r\n\
+           set /a tries+=1\r\n\
+           if %tries% LSS 25 goto waitdel\r\n\
+         )\r\n\
+         if /I not \"%OLD%\"==\"%NEW%\" del /f /q \"%NEW%\" 2>nul\r\n\
+         move /y \"%TMP%\" \"%NEW%\" >nul\r\n\
+         start \"\" \"%NEW%\"\r\n\
+         del /f /q \"%~f0\" >nul 2>&1\r\n",
+        cur_str, tmp_str, target_str
     );
-    Command::new("powershell")
-        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-Command", &swap_ps])
-        .creation_flags(CREATE_NO_WINDOW)
+    std::fs::write(&bat_path, bat_content.as_bytes())
+        .map_err(|e| format!("สร้างสคริปต์ติดตั้งอัปเดตไม่ได้: {}", e))?;
+
+    // DETACHED_PROCESS (0x00000008) | CREATE_NO_WINDOW (0x08000000) so it survives our exit!
+    const DETACHED_NO_WIN: u32 = 0x08000008;
+    Command::new("cmd.exe")
+        .args(["/C", &bat_path.to_string_lossy()])
+        .creation_flags(DETACHED_NO_WIN)
         .spawn()
         .map_err(|e| format!("เริ่มตัวติดตั้งอัปเดตไม่สำเร็จ: {}", e))?;
 
-    Ok("ดาวน์โหลดเวอร์ชันใหม่สำเร็จ! กำลังรีสตาร์ทเพื่ออัปเดตอัตโนมัติ...".to_string())
+    Ok(format!("ดาวน์โหลด {} สำเร็จ! กำลังแทนที่ไฟล์เดิมและเปิดเวอร์ชันใหม่...", target_name))
 }
 
 fn json_bool(body: &str, key: &str) -> Option<bool> {
@@ -1100,7 +1139,8 @@ fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats, splc: Arc<soft
         check_for_update()
     } else if path == "/api/update/install" {
         let dl_url = json_str(body, "downloadUrl").unwrap_or_else(|| DEFAULT_DOWNLOAD_URL.to_string());
-        match install_self_update(&dl_url) {
+        let latest_ver = json_str(body, "latestVersion").unwrap_or_else(|| APP_VERSION.to_string());
+        match install_self_update(&dl_url, &latest_ver) {
             Ok(msg) => {
                 if let Ok(mut st) = stats.lock() {
                     st.push_log(true, format!("[Updater] {}", msg), None);
@@ -1133,7 +1173,7 @@ fn run_native_window() {
     let event_loop = EventLoop::new();
 
     let mut wb = WindowBuilder::new()
-        .with_title("Initial Gateways — Industrial PLC Runtime")
+        .with_title(format!("Initial Gateways v.{} — Industrial PLC Runtime", APP_VERSION))
         .with_inner_size(LogicalSize::new(1160.0, 740.0))
         .with_min_inner_size(LogicalSize::new(960.0, 640.0))
         .with_resizable(true);

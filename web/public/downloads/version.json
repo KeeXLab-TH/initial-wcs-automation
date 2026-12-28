@@ -1,6 +1,7 @@
 {
-  "version": "1.3.3",
+  "version": "1.4.0",
+  "fileName": "Initial Gateways v.1.4.0.exe",
   "releasedAt": "2026-12-29",
   "downloadUrl": "https://initial-wcs.vercel.app/downloads/Initial_Gateways.exe",
-  "notes": "เพิ่มความเร็วดาวน์โหลดอัปเดตด้วย .NET WebClient (เร็วขึ้น ~20 เท่า) และแก้ปัญหา Failed to fetch ตอนรีสตาร์ทติดตั้งอัตโนมัติ"
+  "notes": "เปลี่ยนชื่อไฟล์เป็น Initial Gateways v.1.4.0.exe (ไม่มี _) และอัปเกรดระบบอัปเดตให้ลบไฟล์เก่า-แทนที่ด้วยไฟล์เวอร์ชันใหม่ในโฟลเดอร์เดิมแล้วเปิดใช้งานทันที"
 }

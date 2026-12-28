@@ -414,16 +414,16 @@ export default function UserGuideModal({ open, onClose, onReplayTour, onStartSpo
 
                 <div className="guide-dl-banner">
                   <div>
-                    <strong>ยังไม่มีโปรแกรม Initial_Gateways.exe?</strong>
-                    <span>ดาวน์โหลดเวอร์ชันล่าสุด (Portable Native Windows App · 2 MB)</span>
+                    <strong>ยังไม่มีโปรแกรม Initial Gateways?</strong>
+                    <span>ดาวน์โหลดเวอร์ชันล่าสุด (Portable Native Windows App · 2.2 MB)</span>
                   </div>
                   <a
                     className="home-v2-btn primary"
                     href="/downloads/Initial_Gateways.exe"
-                    download="Initial_Gateways.exe"
+                    download="Initial Gateways v.1.4.0.exe"
                   >
                     <Download size={14} />
-                    <span>ดาวน์โหลด Initial_Gateways.exe</span>
+                    <span>ดาวน์โหลด Initial Gateways v.1.4.0.exe</span>
                   </a>
                 </div>
               </div>
