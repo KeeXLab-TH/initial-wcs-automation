@@ -326,6 +326,23 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authReady, authUser, userProfile]);
 
+  const simRef = useRef(null);
+  const snapshotRef = useRef(null);
+  const [snapshot, setSnapshot] = useState(null);
+  const [wasmReady, setWasmReady] = useState(false);
+  const [wasmError, setWasmError] = useState(null);
+  const [fps, setFps] = useState(60);
+
+  const [dockOpen, setDockOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth > 768 : true
+  );
+  const [activeTab, setActiveTab] = useState('hmi');
+
+  // External PLC (Mitsubishi FX5U TCP/IP) & I/O Studio Modal + Bi-Directional Sync
+  // plcSyncMode: 'sim_to_plc' (Sim mirrors X/Y/D -> FX5U) | 'plc_to_sim' (FX5U Y/D drives Sim & reads X/D100) | 'off'
+  const [plcModalOpen, setPlcModalOpen] = useState(false);
+  const [plcConfig, setPlcConfig] = useState(() => loadPlcConfig());
+
   // Auto-launch Interactive Spotlight Walkthrough once per week on first visit (Home & 3D Simulator)
   useEffect(() => {
     if (!authReady || !authUser) return;
@@ -353,23 +370,6 @@ export default function App() {
     tourModalOpen,
     spotlightOpen,
   ]);
-
-  const simRef = useRef(null);
-  const snapshotRef = useRef(null);
-  const [snapshot, setSnapshot] = useState(null);
-  const [wasmReady, setWasmReady] = useState(false);
-  const [wasmError, setWasmError] = useState(null);
-  const [fps, setFps] = useState(60);
-
-  const [dockOpen, setDockOpen] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth > 768 : true
-  );
-  const [activeTab, setActiveTab] = useState('hmi');
-
-  // External PLC (Mitsubishi FX5U TCP/IP) & I/O Studio Modal + Bi-Directional Sync
-  // plcSyncMode: 'sim_to_plc' (Sim mirrors X/Y/D -> FX5U) | 'plc_to_sim' (FX5U Y/D drives Sim & reads X/D100) | 'off'
-  const [plcModalOpen, setPlcModalOpen] = useState(false);
-  const [plcConfig, setPlcConfig] = useState(() => loadPlcConfig());
 
   // Live 2-way sync of Web PLC Fleet -> local Initial_Gateways.exe + Real-time Auto-Reconnect Heartbeat
   const plcConfigRef = useRef(plcConfig);
