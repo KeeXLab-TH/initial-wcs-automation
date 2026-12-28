@@ -34,10 +34,12 @@ pub struct SoftPlcState {
     pub started: Instant,
     pub mx_bridge_active: bool,
     pub mx_connected: bool,
+    pub mx_manual_stop: bool,
     pub mx_station: i32,
     pub mx_last_msg: String,
     pub mx_sync_count: u64,
     pub mx_pending_writes: Vec<(String, i32)>,
+    pub mx_watch_reads: Vec<(u8, u32, bool)>,
     seq_step: u8,
     seq_timer_ms: u32,
 }
@@ -61,10 +63,12 @@ impl SoftPlcState {
             started: Instant::now(),
             mx_bridge_active: false,
             mx_connected: false,
+            mx_manual_stop: false,
             mx_station: 1,
             mx_last_msg: "ยังไม่ได้เชื่อมต่อ MX Component".to_string(),
             mx_sync_count: 0,
             mx_pending_writes: Vec::new(),
+            mx_watch_reads: Vec::new(),
             seq_step: 0,
             seq_timer_ms: 0,
         }
@@ -75,6 +79,22 @@ impl SoftPlcState {
             self.mx_pending_writes.push((addr, val));
             if self.mx_pending_writes.len() > 64 {
                 self.mx_pending_writes.remove(0);
+            }
+        }
+    }
+
+    pub fn watch_mx_read(&mut self, code: u8, addr: u32, is_word_block: bool) {
+        // Align bit-word reads to 16-bit boundary so K4M0 / K4M16 / K4Y0 work cleanly
+        let norm_addr = if is_bit_device_code(code) && is_word_block {
+            (addr / 16) * 16
+        } else {
+            addr
+        };
+        let entry = (code, norm_addr, is_word_block);
+        if !self.mx_watch_reads.contains(&entry) {
+            self.mx_watch_reads.push(entry);
+            if self.mx_watch_reads.len() > 36 {
+                self.mx_watch_reads.remove(0);
             }
         }
     }
@@ -189,21 +209,33 @@ impl SoftPlcRuntime {
             }
         });
 
-        // 2-second lightweight GX Simulator3 process watcher (real-time online/offline detection)
+        // 2-second lightweight GX Simulator3 process watcher (real-time online/offline + auto-reconnect!)
         let rt_watch = Arc::clone(&rt);
         thread::spawn(move || loop {
             thread::sleep(Duration::from_secs(2));
             let running = is_gx_sim3_running();
-            if let Ok(mut e) = rt_watch.env.lock() {
+            let has_mx = if let Ok(mut e) = rt_watch.env.lock() {
                 e.gx_sim3_running = running;
-            }
+                e.mx_component
+            } else {
+                false
+            };
             if !running {
                 let mx_on = rt_watch.state.lock().map(|s| s.mx_bridge_active).unwrap_or(false);
                 if mx_on {
-                    rt_watch.stop_mx_bridge();
+                    rt_watch.stop_mx_bridge_internal(false);
                     if let Ok(mut s) = rt_watch.state.lock() {
                         s.mx_last_msg = "GX Simulator3 ปิดการจำลองแล้ว (Offline)".to_string();
                     }
+                }
+            } else if has_mx {
+                let (mx_on, manual_stop, stn) = rt_watch
+                    .state
+                    .lock()
+                    .map(|s| (s.mx_bridge_active, s.mx_manual_stop, s.mx_station))
+                    .unwrap_or((true, true, 1));
+                if !mx_on && !manual_stop {
+                    let _ = rt_watch.start_mx_bridge(stn);
                 }
             }
         });
@@ -320,6 +352,10 @@ impl SoftPlcRuntime {
     }
 
     pub fn stop_mx_bridge(&self) {
+        self.stop_mx_bridge_internal(true);
+    }
+
+    pub fn stop_mx_bridge_internal(&self, manual: bool) {
         if let Ok(mut g) = self.mx_stop_flag.lock() {
             if let Some(flag) = g.take() {
                 flag.store(true, Ordering::Relaxed);
@@ -328,12 +364,15 @@ impl SoftPlcRuntime {
         if let Ok(mut s) = self.state.lock() {
             s.mx_bridge_active = false;
             s.mx_connected = false;
+            if manual {
+                s.mx_manual_stop = true;
+            }
             s.mx_last_msg = "หยุดการเชื่อมต่อ MX Component แล้ว".to_string();
         }
     }
 
     pub fn start_mx_bridge(&self, station: i32) -> Result<String, String> {
-        self.stop_mx_bridge();
+        self.stop_mx_bridge_internal(false);
         thread::sleep(Duration::from_millis(80));
 
         let env = self.rescan_env();
@@ -412,15 +451,17 @@ try {{
     $outs.Add([string]$vd200)
     $vd0 = 0; $plc.GetDevice('D0', [ref]$vd0) | Out-Null
     $outs.Add([string]$vd0)
-    $vm0 = 0; $plc.GetDevice('K4M0', [ref]$vm0) | Out-Null
-    $outs.Add([string]$vm0)
-    $vm16 = 0; $plc.GetDevice('K4M16', [ref]$vm16) | Out-Null
-    $outs.Add([string]$vm16)
-    for ($d = 1; $d -le 9; $d++) {{
-      $vd = 0; $plc.GetDevice(('D' + $d), [ref]$vd) | Out-Null
-      $outs.Add([string]$vd)
+    $dynOuts = New-Object System.Collections.Generic.List[string]
+    if ($parts.Length -ge 3 -and $parts[2].Length -gt 0) {{
+      foreach ($dev in $parts[2].Split(';')) {{
+        if ($dev.Length -gt 0) {{
+          $dv = 0
+          $plc.GetDevice($dev, [ref]$dv) | Out-Null
+          $dynOuts.Add([string]$dv)
+        }}
+      }}
     }}
-    [Console]::Out.WriteLine('OK:' + ($outs -join ','))
+    [Console]::Out.WriteLine('OK:' + ($outs -join ',') + '|' + ($dynOuts -join ','))
     [Console]::Out.Flush()
   }}
   $plc.Close() | Out-Null
@@ -477,6 +518,7 @@ try {{
         if let Ok(mut s) = self.state.lock() {
             s.mx_bridge_active = true;
             s.mx_connected = true;
+            s.mx_manual_stop = false;
             s.mx_station = station;
             s.auto_demo_prog = false; // Hand control over to GX Simulator3 Ladder!
             s.mx_sync_count = 0;
@@ -486,7 +528,7 @@ try {{
         thread::spawn(move || {
             let mut resp_line = String::new();
             while !flag_clone.load(Ordering::Relaxed) {
-                let (x_str, extra_str) = {
+                let (x_str, extra_str, dyn_specs, dyn_str) = {
                     if let Ok(mut s) = st_clone.lock() {
                         let mut xs = Vec::with_capacity(9);
                         for i in 0..8 {
@@ -498,13 +540,24 @@ try {{
                             .drain(..)
                             .map(|(a, v)| format!("{}={}", a, v))
                             .collect();
-                        (xs.join(","), extras.join(";"))
+                        let specs = s.mx_watch_reads.clone();
+                        let dnames: Vec<String> = specs
+                            .iter()
+                            .filter_map(|&(code, addr, is_wb)| {
+                                if is_bit_device_code(code) && is_wb {
+                                    slmp_dev_to_mx_name(code, addr).map(|n| format!("K4{}", n))
+                                } else {
+                                    slmp_dev_to_mx_name(code, addr)
+                                }
+                            })
+                            .collect();
+                        (xs.join(","), extras.join(";"), specs, dnames.join(";"))
                     } else {
                         break;
                     }
                 };
 
-                let cmd = format!("{}|{}\n", x_str, extra_str);
+                let cmd = format!("{}|{}|{}\n", x_str, extra_str, dyn_str);
                 if child_stdin.write_all(cmd.as_bytes()).is_err() || child_stdin.flush().is_err() {
                     break;
                 }
@@ -514,8 +567,11 @@ try {{
                     Ok(0) | Err(_) => break,
                     Ok(_) => {
                         let t = resp_line.trim();
-                        if let Some(csv) = t.strip_prefix("OK:") {
-                            let vals: Vec<i32> = csv
+                        if let Some(rest) = t.strip_prefix("OK:") {
+                            let mut segs = rest.split('|');
+                            let base_csv = segs.next().unwrap_or("");
+                            let dyn_csv = segs.next().unwrap_or("");
+                            let vals: Vec<i32> = base_csv
                                 .split(',')
                                 .map(|v| v.trim().parse::<i32>().unwrap_or(0))
                                 .collect();
@@ -526,17 +582,24 @@ try {{
                                     }
                                     s.set_word(0xA8, 200, vals[8] as i16);
                                     s.set_word(0xA8, 0, vals[9] as i16);
-                                    if vals.len() >= 12 {
-                                        let m0_word = vals[10] as u16;
-                                        let m16_word = vals[11] as u16;
-                                        for b in 0..16 {
-                                            s.set_bit(0x90, b, ((m0_word >> b) & 1) != 0);
-                                            s.set_bit(0x90, 16 + b, ((m16_word >> b) & 1) != 0);
-                                        }
-                                    }
-                                    if vals.len() >= 21 {
-                                        for d in 1..=9usize {
-                                            s.set_word(0xA8, d as u32, vals[11 + d] as i16);
+                                    if !dyn_csv.is_empty() {
+                                        let dvals: Vec<i32> = dyn_csv
+                                            .split(',')
+                                            .map(|v| v.trim().parse::<i32>().unwrap_or(0))
+                                            .collect();
+                                        for (idx, &(code, addr, is_wb)) in dyn_specs.iter().enumerate() {
+                                            if let Some(&v) = dvals.get(idx) {
+                                                if is_bit_device_code(code) && is_wb {
+                                                    let uw = v as u16;
+                                                    for b in 0..16 {
+                                                        s.set_bit(code, addr + b, ((uw >> b) & 1) != 0);
+                                                    }
+                                                } else if is_bit_device_code(code) {
+                                                    s.set_bit(code, addr, v != 0);
+                                                } else {
+                                                    s.set_word(code, addr, v as i16);
+                                                }
+                                            }
                                         }
                                     }
                                     s.mx_sync_count += 1;
@@ -866,7 +929,9 @@ fn handle_mc1e_frame(stream: &mut TcpStream, first2: [u8; 2], state: &SharedSoft
                         s.total_packets += 1;
                         resp_data = vec![0u8; (count + 1) / 2];
                         for i in 0..count {
-                            if s.get_bit(dev_code, head + i as u32) {
+                            let a = head + i as u32;
+                            if dev_code != 0x9C { s.watch_mx_read(dev_code, a, true); }
+                            if s.get_bit(dev_code, a) {
                                 if i % 2 == 0 { resp_data[i / 2] |= 0x10; } else { resp_data[i / 2] |= 0x01; }
                             }
                         }
@@ -878,10 +943,16 @@ fn handle_mc1e_frame(stream: &mut TcpStream, first2: [u8; 2], state: &SharedSoft
                         resp_data = Vec::with_capacity(count * 2);
                         for i in 0..count {
                             if is_bit_device_code(dev_code) {
-                                let w = read_slmp_word(&s, dev_code, head + (i as u32) * 16);
+                                let a = head + (i as u32) * 16;
+                                if dev_code != 0x9C { s.watch_mx_read(dev_code, a, true); }
+                                let w = read_slmp_word(&s, dev_code, a);
                                 resp_data.extend_from_slice(&w.to_le_bytes());
                             } else {
-                                let w = s.get_word(dev_code, head + i as u32);
+                                let a = head + i as u32;
+                                if dev_code != 0xA8 || (a != 0 && a != 100 && a != 200) {
+                                    s.watch_mx_read(dev_code, a, false);
+                                }
+                                let w = s.get_word(dev_code, a);
                                 resp_data.extend_from_slice(&w.to_le_bytes());
                             }
                         }
