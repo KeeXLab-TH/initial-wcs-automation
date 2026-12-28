@@ -383,23 +383,57 @@
       cursor: pointer; white-space: nowrap;
     }
     .splc-back-btn:hover { background: rgba(255,255,255,0.28); }
-    .sp-help-modal {
-      position: fixed; inset: 0; z-index: 200; background: rgba(15, 35, 66, 0.45);
-      backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 18px;
+    /* Built-in Visual User Guide Tab */
+    .guide-tabs { display: flex; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
+    .guide-tab {
+      padding: 8px 14px; border-radius: 11px; border: 1px solid var(--border); background: #ffffff;
+      color: var(--navy); font-size: 12px; font-weight: 800; cursor: pointer; transition: all 0.14s;
+      display: inline-flex; align-items: center; gap: 6px;
     }
-    .sp-help-modal.open { display: flex; }
-    .sp-help-box {
-      width: min(680px, 100%); max-height: 86vh; overflow-y: auto;
-      background: #ffffff; border-radius: 18px; padding: 20px 22px;
-      box-shadow: 0 24px 64px rgba(15, 45, 92, 0.28); border: 1px solid var(--border);
-      display: flex; flex-direction: column; gap: 12px;
+    .guide-tab:hover { border-color: var(--blue); background: #eff6ff; color: var(--blue-deep); }
+    .guide-tab.active {
+      background: linear-gradient(135deg, #1b8ff5, #0e72d8); border-color: transparent;
+      color: #ffffff; box-shadow: 0 5px 14px rgba(27, 143, 245, 0.28);
     }
-    .sp-help-step {
-      padding: 11px 13px; border-radius: 12px; background: #f8fbff; border: 1px solid rgba(27,143,245,0.16);
-      font-size: 12.5px; line-height: 1.6; color: #334155;
+    .guide-pane { display: none; flex-direction: column; gap: 12px; flex: 1; min-height: 0; overflow-y: auto; }
+    .guide-pane.active { display: flex; }
+    .guide-banner {
+      padding: 12px 15px; border-radius: 14px; font-size: 12.5px; line-height: 1.55; font-weight: 600;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0;
     }
-    .sp-help-step strong { color: var(--navy); }
-    .sp-help-step code { background: #e0f2fe; color: #0369a1; padding: 1px 6px; border-radius: 5px; font-weight: 700; }
+    .guide-banner.blue { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; }
+    .guide-banner.orange { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; }
+    .guide-banner.green { background: #ecfdf5; border: 1px solid #bbf7d0; color: #14532d; }
+    .guide-steps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .guide-step {
+      background: #ffffff; border: 1px solid rgba(27, 143, 245, 0.14); border-radius: 15px;
+      padding: 14px 15px; box-shadow: 0 4px 16px rgba(15, 45, 92, 0.045);
+      display: flex; gap: 12px; align-items: flex-start;
+    }
+    .guide-num {
+      width: 30px; height: 30px; border-radius: 10px; flex-shrink: 0;
+      background: linear-gradient(135deg, #1b8ff5, #0e72d8); color: #ffffff;
+      font-size: 13px; font-weight: 800; display: grid; place-items: center;
+      box-shadow: 0 4px 10px rgba(27, 143, 245, 0.28);
+    }
+    .guide-num.orange { background: linear-gradient(135deg, #fb9020, #ea580c); box-shadow: 0 4px 10px rgba(251, 144, 32, 0.28); }
+    .guide-num.green { background: linear-gradient(135deg, #22c55e, #16a34a); box-shadow: 0 4px 10px rgba(22, 163, 74, 0.25); }
+    .guide-step-title { font-size: 13px; font-weight: 800; color: var(--navy); margin-bottom: 4px; }
+    .guide-step-desc { font-size: 12px; color: #475569; line-height: 1.55; font-weight: 600; }
+    .guide-step-desc code, .guide-banner code {
+      background: #e0f2fe; color: #0369a1; padding: 1px 6px; border-radius: 5px; font-weight: 800;
+    }
+    .guide-io-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .guide-io-table th {
+      text-align: left; padding: 7px 9px; background: #f1f5f9; color: var(--muted);
+      font-size: 11px; font-weight: 800; border-bottom: 1px solid var(--border);
+    }
+    .guide-io-table td { padding: 7px 9px; border-bottom: 1px solid #f1f5f9; color: var(--navy); font-weight: 600; }
+    .guide-io-addr {
+      display: inline-block; padding: 2px 7px; border-radius: 6px; font-weight: 800; font-size: 11.5px;
+      background: #eff6ff; color: var(--blue-deep); font-variant-numeric: tabular-nums;
+    }
+    .guide-io-addr.out { background: #fff7ed; color: #c2410c; }
     .splc-io-strip { display: grid; grid-template-columns: 1fr 1fr 225px; gap: 12px; align-items: stretch; }
     .splc-bit-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
     .splc-bit {
@@ -470,6 +504,11 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
           บันทึก SLMP สด
           <span class="nav-badge" id="logCount">0</span>
+        </button>
+        <button class="nav-item" id="navGuideBtn" onclick="switchTab('guide', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          คู่มือการใช้งาน
+          <span class="nav-badge" style="background:#dbeafe;color:#1d4ed8;">GUIDE</span>
         </button>
       </nav>
 
@@ -677,7 +716,7 @@
               <div class="card-hd" style="margin-bottom:2px;">
                 <div class="card-title">GX Works3 / Simulator3 &amp; โปรแกรมในตัว</div>
                 <div style="display:flex;gap:5px;">
-                  <button class="btn btn-primary btn-sm" onclick="toggleSpHelp(true)">วิธีใช้งาน / MX คืออะไร?</button>
+                  <button class="btn btn-primary btn-sm" onclick="openGuideSection('mx')">วิธีใช้งาน / MX คืออะไร?</button>
                   <button class="btn btn-ghost btn-sm" onclick="rescanSoftPlcEnv()">สแกน</button>
                 </div>
               </div>
@@ -799,6 +838,183 @@
             <div class="log-list" id="logListFull"></div>
           </div>
         </div>
+
+        <!-- TAB 6: BUILT-IN INTERACTIVE USER GUIDE -->
+        <div class="view" id="tab-guide">
+          <div class="guide-tabs">
+            <button class="guide-tab active" data-gp="softplc" onclick="switchGuidePane('softplc')">① SoftPLC ในตัว (ใช้ได้เลย)</button>
+            <button class="guide-tab" data-gp="mx" onclick="switchGuidePane('mx')">② GX Works3 + MX Component</button>
+            <button class="guide-tab" data-gp="real" onclick="switchGuidePane('real')">③ ต่อ PLC จริงผ่านสาย LAN</button>
+            <button class="guide-tab" data-gp="io" onclick="switchGuidePane('io')">④ ตาราง I/O มาตรฐาน (FX5U)</button>
+          </div>
+
+          <!-- Guide Pane 1: Built-in SoftPLC -->
+          <div class="guide-pane active" id="gp-softplc">
+            <div class="guide-banner blue">
+              <div>
+                <strong>แบบที่ 1: ใช้ SoftPLC ในตัวของ Initial Gateways — ไม่ต้องลง MX Component!</strong><br/>
+                เหมาะสำหรับทดสอบเชื่อมเว็บ 3D และลอง Force I/O ทันที โดยจำลอง PLC FX5U ที่พอร์ต <code>127.0.0.10:5010</code>
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="switchTab('softplc', document.querySelectorAll('.nav-item')[2])">ไปหน้า SoftPLC →</button>
+            </div>
+            <div class="guide-steps">
+              <div class="guide-step">
+                <div class="guide-num">1</div>
+                <div>
+                  <div class="guide-step-title">เข้าเมนู SoftPLC → เลือกรุ่น Mitsubishi FX5U</div>
+                  <div class="guide-step-desc">คลิกเมนูซ้าย <code>SoftPLC · DEMO</code> แล้วกดการ์ด <strong>Mitsubishi FX5U</strong> ระบบจะเปิด Virtual CPU อัตโนมัติที่ <code>127.0.0.10:5010</code> (ไฟ <code>PWR / RUN / SLMP</code> ติดครบ)</div>
+                </div>
+              </div>
+              <div class="guide-step">
+                <div class="guide-num">2</div>
+                <div>
+                  <div class="guide-step-title">กดปุ่ม "+ เพิ่มเข้า Fleet &amp; ซิงก์เว็บ"</div>
+                  <div class="guide-step-desc">กดปุ่มสีส้มด้านบนขวาเพื่อส่ง IP ของ SoftPLC ไปซิงก์กับเว็บ <code>initial-wcs.vercel.app</code> อัตโนมัติ (สถานะบนเว็บจะขึ้น <strong>ออนไลน์ 1ms</strong> ทันที)</div>
+                </div>
+              </div>
+              <div class="guide-step">
+                <div class="guide-num">3</div>
+                <div>
+                  <div class="guide-step-title">เปิดโปรแกรมอัตโนมัติ หรือ Force I/O สด</div>
+                  <div class="guide-step-desc">กดปุ่มสีส้ม <strong>เปิดโปรแกรม</strong> เพื่อรันลอจิกสายพานอัตโนมัติ หรือคลิก Force บิต <code>Y0–Y3</code> และปรับความเร็ว <code>D200</code> (เช่น <code>2600</code>) ได้ตรงๆ</div>
+                </div>
+              </div>
+              <div class="guide-step">
+                <div class="guide-num">4</div>
+                <div>
+                  <div class="guide-step-title">สลับเว็บ 3D เป็นโหมด PROGRAMMER</div>
+                  <div class="guide-step-desc">บนเว็บ 3D Simulator ให้เปลี่ยนโหมดจาก DEMO เป็น <strong>PROGRAMMER MODE</strong> ชิ้นงานและสายพานจะทำงานตามสัญญาณจาก SoftPLC 100%</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Guide Pane 2: GX Works3 + MX Component -->
+          <div class="guide-pane" id="gp-mx">
+            <div class="guide-banner orange">
+              <div>
+                <strong>ทำไม GX Simulator3 ต้องใช้ MX Component?</strong><br/>
+                เพราะ <strong>GX Simulator3</strong> ไม่ได้เปิดพอร์ต LAN SLMP (<code>5010</code>) ออกมาภายนอก — จึงต้องใช้ <strong>MX Component</strong> เป็นตัวกลางอ่าน/เขียนค่า <code>X / Y / M / D</code> จาก GX Simulator3 ให้ครับ
+              </div>
+            </div>
+            <div class="guide-steps">
+              <div class="guide-step">
+                <div class="guide-num orange">1</div>
+                <div>
+                  <div class="guide-step-title">เปิด Communication Settings Utility → กด Wizard...</div>
+                  <div class="guide-step-desc">เปิดโปรแกรม <strong>Communication Settings Utility</strong> (ในโฟลเดอร์ MX Component) ที่แท็บ <code>Target setting</code> กดปุ่ม <code>Wizard...</code> ด้านขวาบน</div>
+                </div>
+              </div>
+              <div class="guide-step">
+                <div class="guide-num orange">2</div>
+                <div>
+                  <div class="guide-step-title">ตั้ง Logical Station = 1 และเลือก GX Simulator3</div>
+                  <div class="guide-step-desc">ใส่ <strong>Logical station number</strong> = <code>1</code> → หน้า PC side I/F เลือก <code>GX Simulator3</code> → หน้า CPU type เลือก <code>FX5UCPU</code> → กด Next จนถึง <code>Finish</code></div>
+                </div>
+              </div>
+              <div class="guide-step">
+                <div class="guide-num orange">3</div>
+                <div>
+                  <div class="guide-step-title">เปิด GX Works3 → กด Start Simulation</div>
+                  <div class="guide-step-desc">สร้างโปรเจกต์รุ่น <code>FX5U</code> เขียน Ladder ตามตาราง I/O (แท็บ ④) → กด <code>F4</code> คอมไพล์ → กด <strong>Debug → Start/Stop Simulation</strong> ให้หน้าต่าง GX Simulator3 ขึ้น <strong>RUN</strong></div>
+                </div>
+              </div>
+              <div class="guide-step">
+                <div class="guide-num orange">4</div>
+                <div>
+                  <div class="guide-step-title">ทดสอบในแท็บ Communication test → สแกนในแอป</div>
+                  <div class="guide-step-desc">กลับไปที่ Communication Settings Utility → แท็บ <code>Communication test</code> → เลือก Station <code>1</code> → กด <code>Test</code> ให้ขึ้น <strong>Success</strong> แล้วกดปุ่ม <code>สแกน</code> ในหน้า SoftPLC</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Guide Pane 3: Real PLC via LAN -->
+          <div class="guide-pane" id="gp-real">
+            <div class="guide-banner green">
+              <div>
+                <strong>แบบที่ 3: เชื่อมต่อ PLC ของจริงผ่านสาย LAN (SLMP / S7 / EtherNet/IP / FINS / OPC UA)</strong><br/>
+                รองรับการเชื่อมต่อ PLC หลายเครื่องและหลายแบรนด์พร้อมกัน พร้อมซิงก์รายการ PLC กับเว็บ 3D อัตโนมัติ
+              </div>
+              <button class="btn btn-green btn-sm" onclick="switchTab('devices', document.querySelectorAll('.nav-item')[1])">ไปหน้าจัดการ PLC →</button>
+            </div>
+            <div class="guide-steps">
+              <div class="guide-step">
+                <div class="guide-num green">1</div>
+                <div>
+                  <div class="guide-step-title">เสียบสาย LAN และตั้ง IP การ์ดแลนคอมพิวเตอร์</div>
+                  <div class="guide-step-desc">ตั้ง IP การ์ดแลนของคอมให้อยู่วงเดียวกับ PLC เช่น PLC คือ <code>192.168.3.10</code> ให้ตั้งคอมเป็น <code>192.168.3.100</code> Subnet <code>255.255.255.0</code></div>
+                </div>
+              </div>
+              <div class="guide-step">
+                <div class="guide-num green">2</div>
+                <div>
+                  <div class="guide-step-title">เปิดพอร์ต SLMP 3E Binary (FX5U) ใน GX Works3</div>
+                  <div class="guide-step-desc">ไปที่ <strong>Module Parameter → Ethernet Port → External Device Configuration</strong> ลาก <code>SLMP Connection Module</code> วาง ตั้ง Port = <code>5010</code> (Binary / TCP) แล้ว Write ลง PLC</div>
+                </div>
+              </div>
+              <div class="guide-step">
+                <div class="guide-num green">3</div>
+                <div>
+                  <div class="guide-step-title">เพิ่มหรือทดสอบ PLC ในแอป Initial Gateways</div>
+                  <div class="guide-step-desc">เปิดเมนู <strong>จัดการอุปกรณ์ PLC</strong> → ใส่ IP <code>192.168.3.10</code> พอร์ต <code>5010</code> → กดปุ่ม <code>Ping</code> ให้ขึ้นสีเขียว <strong>ออนไลน์ (1–3ms)</strong></div>
+                </div>
+              </div>
+              <div class="guide-step">
+                <div class="guide-num green">4</div>
+                <div>
+                  <div class="guide-step-title">รันจริงบนเว็บ 3D หรือ Force I/O ทดสอบ</div>
+                  <div class="guide-step-desc">สามารถกด Force <code>Y0–Y3</code> ในเมนู <strong>ทดสอบ &amp; Force I/O</strong> หรือเปิดเว็บ <code>initial-wcs.vercel.app</code> โหมด <strong>PROGRAMMER</strong> เพื่อให้ PLC จริงคุม 3D ได้ทันที</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Guide Pane 4: Standard I/O Table -->
+          <div class="guide-pane" id="gp-io">
+            <div class="guide-banner orange" style="padding:9px 14px;">
+              <div><strong>ข้อควรระวัง:</strong> ในโหมด <code>PROGRAMMER MODE</code> ต้องสั่ง <code>MOV K2600 D200</code> (ความเร็วสายพาน &gt; 0) คู่กับ <code>Y0</code> หรือ <code>Y1</code> ด้วยนะครับ สายพานถึงจะหมุน!</div>
+            </div>
+            <div class="grid-2" style="align-items:start;">
+              <div class="card" style="padding:12px 14px;">
+                <div class="card-hd" style="margin-bottom:6px;">
+                  <div class="card-title">Input Sensors (3D Simulator → PLC)</div>
+                  <span class="card-tag">X0–X6 · D100</span>
+                </div>
+                <table class="guide-io-table">
+                  <thead><tr><th>FX5U</th><th>Festo</th><th>การทำงาน</th></tr></thead>
+                  <tbody>
+                    <tr><td><span class="guide-io-addr">X0</span></td><td>C.I0</td><td>เซ็นเซอร์ B1 ฝั่งตัวกั้น (Start / Sep)</td></tr>
+                    <tr><td><span class="guide-io-addr">X1</span></td><td>C.I1</td><td>เซ็นเซอร์ B2 กึ่งกลางสายพาน (Magazine)</td></tr>
+                    <tr><td><span class="guide-io-addr">X2</span></td><td>C.I2</td><td>เซ็นเซอร์ B3 ปลายสายพาน (<strong>NC</strong> Active-Low)</td></tr>
+                    <tr><td><span class="guide-io-addr">X3</span></td><td>C.I3</td><td>เซ็นเซอร์ตรวจตัวกั้นคัดแยก (Separator)</td></tr>
+                    <tr><td><span class="guide-io-addr">X4</span></td><td>M.I0</td><td>ลิมิตกระบอกสูบถีบหดสุด (Retracted)</td></tr>
+                    <tr><td><span class="guide-io-addr">X5</span></td><td>M.I1</td><td>ลิมิตกระบอกสูบถีบยืดสุด (Extended)</td></tr>
+                    <tr><td><span class="guide-io-addr">X6</span></td><td>M.I2</td><td>เซ็นเซอร์เช็คชิ้นงานหมดท่อ (Mag Empty)</td></tr>
+                    <tr><td><span class="guide-io-addr">D100</span></td><td>C.AI0</td><td>วัดระยะ/ความสูง SOEG (0–4000 = 0–10V)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="card" style="padding:12px 14px;">
+                <div class="card-hd" style="margin-bottom:6px;">
+                  <div class="card-title">Output Coils (PLC → 3D Simulator)</div>
+                  <span class="card-tag">Y0–Y3 · D200</span>
+                </div>
+                <table class="guide-io-table">
+                  <thead><tr><th>FX5U</th><th>Festo</th><th>การทำงาน</th></tr></thead>
+                  <tbody>
+                    <tr><td><span class="guide-io-addr out">Y0</span></td><td>C.Q0</td><td>มอเตอร์สายพานเดินหน้า (Conveyor Fwd)</td></tr>
+                    <tr><td><span class="guide-io-addr out">Y1</span></td><td>C.Q1</td><td>มอเตอร์สายพานถอยหลัง (Conveyor Rev)</td></tr>
+                    <tr><td><span class="guide-io-addr out">Y2</span></td><td>C.Q2</td><td>โซลินอยด์ตัวกั้นคัดแยก (Rotary Separator)</td></tr>
+                    <tr><td><span class="guide-io-addr out">Y3</span></td><td>M.Q0</td><td>โซลินอยด์วาล์วถีบชิ้นงาน (Mag Ejector)</td></tr>
+                    <tr><td><span class="guide-io-addr out">D200</span></td><td>C.AQ0</td><td>ความเร็วสายพาน (0–4000 · แนะนำ 2600)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <footer class="footbar">
@@ -806,36 +1022,6 @@
         <span>พัฒนาโดย ธนภูมิ แดงประดับ · Initial WCS Automation</span>
       </footer>
     </section>
-  </div>
-
-  <!-- Built-in Step-by-Step Guide Modal for SoftPLC & MX Component -->
-  <div class="sp-help-modal" id="spHelpModal" onclick="toggleSpHelp(false)">
-    <div class="sp-help-box" onclick="event.stopPropagation()">
-      <div class="card-hd" style="margin-bottom:0;">
-        <div class="card-title" style="font-size:15.5px;">คู่มือใช้งาน SoftPLC &amp; ทำไมต้องใช้ MX Component?</div>
-        <button class="btn btn-ghost btn-sm" onclick="toggleSpHelp(false)">ปิด ×</button>
-      </div>
-
-      <div class="sp-help-step" style="background:#fff7ed; border-color:#fed7aa;">
-        <strong>ทำไม GX Simulator3 ถึงต้องใช้ MX Component?</strong><br/>
-        ปกติตัวจำลอง <strong>GX Simulator3</strong> ที่มากับ GX Works3 จะปิดไม่ให้โปรแกรมภายนอกต่อผ่านพอร์ต Ethernet (SLMP 5010) โดยตรง — Mitsubishi จึงทำไลบรารีทางการชื่อ <strong>MX Component</strong> (<code>ActUtlType64 / ActProgType64</code>) ไว้เป็น “สะพาน” ให้โปรแกรมภายนอกดึงค่า <code>X / Y / M / D</code> จาก GX Simulator3 ออกมาได้ครับ
-      </div>
-
-      <div class="sp-help-step">
-        <strong>วิธีที่ 1: ใช้งานทันทีแบบ “ไม่ต้องลง MX Component” (Built-in Rust FX5U CPU)</strong><br/>
-        1. กดปุ่ม <strong>+ เพิ่มเข้า Fleet &amp; ซิงก์เว็บ</strong> ด้านบน (SoftPLC เปิดพร้อมใช้ที่ <code>127.0.0.10:5010</code> แล้ว)<br/>
-        2. กดปุ่มสีส้ม <strong>เปิดโปรแกรม (Conveyor อัตโนมัติในตัว)</strong> และกด <strong>▶ RUN</strong><br/>
-        3. เปิดเว็บ <code>initial-wcs.vercel.app</code> → หน้า <strong>Initial Gateways</strong> จะเห็น SoftPLC ออนไลน์ <code>1ms</code> → สลับโหมดเป็น <strong>PROGRAMMER</strong> เพื่อดู SoftPLC คุมเครื่อง 3D สดๆ ได้ทันที!
-      </div>
-
-      <div class="sp-help-step">
-        <strong>วิธีที่ 2: เชื่อมต่อกับ GX Works3 ของแท้ (ต้องติดตั้ง MX Component v4 หรือ v5)</strong><br/>
-        1. ติดตั้ง <strong>Mitsubishi MX Component</strong> บนเครื่อง Windows (ลงครั้งเดียวจบ)<br/>
-        2. เปิดโปรแกรม <strong>Communication Setup Utility</strong> ของ MX Component → กด <strong>Wizard</strong> → ตั้ง <code>Logical Station Number = 0</code> → เลือก <strong>GX Simulator3 (FX5U)</strong> แล้วกด Finish<br/>
-        3. เปิด <strong>GX Works3</strong> → เขียน Ladder ของคุณ → กด <strong>Debug → Start Simulation</strong><br/>
-        4. กลับมากดปุ่ม <strong>สแกน</strong> ในหน้านี้ สถานะทั้ง 3 ช่องจะขึ้นสีเขียว <strong>✅</strong> และต่อเข้าเว็บ 3D ผ่าน Virtual IP <code>127.0.0.10:5010</code> ได้เหมือนมี FX5U จริงทุกประการ!
-      </div>
-    </div>
   </div>
 
   <script>
@@ -854,6 +1040,7 @@
       softplc: ['Initial SoftPLC (DEMO)', 'เลือกรุ่น PLC จำลองที่ต้องการใช้งาน — รองรับการขยายเพิ่มรุ่นใหม่ในอนาคต'],
       io: ['ทดสอบ & Force I/O', 'เลือก PLC เป้าหมายเพื่อสั่งเปิด-ปิด Output และเขียนค่า Register ไปยังเครื่องจริง'],
       logs: ['บันทึก SLMP สด (Live Activity Log)', 'ติดตามแพ็กเก็ตการรับ-ส่งข้อมูลและเวลาตอบสนองแบบเรียลไทม์'],
+      guide: ['คู่มือการใช้งาน Initial Gateways & SoftPLC', 'ขั้นตอนการตั้งค่า SoftPLC ในตัว, GX Works3 + MX Component, ต่อ PLC จริง และตาราง I/O มาตรฐาน'],
     };
 
     function brandOf(vendorId, model = '') {
@@ -1313,9 +1500,13 @@
         showToast('spToast', true, `มี SoftPLC (${spBindIp}:${spBindPort}) อยู่ใน Fleet แล้ว`);
       }
     }
-    function toggleSpHelp(show) {
-      const m = document.getElementById('spHelpModal');
-      if (m) m.classList.toggle('open', !!show);
+    function switchGuidePane(id) {
+      document.querySelectorAll('.guide-tab').forEach(b => b.classList.toggle('active', b.dataset.gp === id));
+      document.querySelectorAll('.guide-pane').forEach(p => p.classList.toggle('active', p.id === 'gp-' + id));
+    }
+    function openGuideSection(id) {
+      switchTab('guide', document.getElementById('navGuideBtn'));
+      switchGuidePane(id || 'mx');
     }
 
     async function shutdownApp() { try { await fetch('/api/shutdown', { method: 'POST' }); } catch {} }
