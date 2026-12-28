@@ -5120,8 +5120,10 @@ textarea {
 /* Mobile (<= 600px) */
 @media (max-width: 600px) {
   .auth-stage {
-    padding: 12px;
-    align-items: flex-start;
+    min-height: 100dvh;
+    padding: 16px;
+    align-items: center;
+    justify-content: center;
   }
 
   .auth-card {
@@ -10047,6 +10049,8 @@ textarea {
 .welcome-pop-backdrop {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100dvh;
   z-index: 185;
   background: rgba(11, 27, 56, 0.34);
   backdrop-filter: blur(8px);
