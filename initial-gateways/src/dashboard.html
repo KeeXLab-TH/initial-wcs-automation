@@ -515,6 +515,40 @@
       display: flex; align-items: center; justify-content: space-between;
       font-size: 11px; color: var(--muted); font-weight: 700;
     }
+    .upd-pill {
+      display: none; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
+      border: 1px solid #fed7aa; background: linear-gradient(135deg, #fff7ed, #ffedd5);
+      color: #c2410c; font-size: 11.5px; font-weight: 800; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(251, 144, 32, 0.22); transition: transform 0.15s;
+    }
+    .upd-pill.show { display: inline-flex; }
+    .upd-pill:hover { transform: translateY(-1px); }
+    .upd-dot { width: 7px; height: 7px; border-radius: 50%; background: #f97316; animation: pulse 1.2s infinite; }
+    .upd-foot-btn {
+      border: 1px solid #cbd5e1; background: #ffffff; color: var(--navy);
+      padding: 2px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+      cursor: pointer; transition: all 0.14s;
+    }
+    .upd-foot-btn:hover { border-color: var(--blue); color: var(--blue-deep); background: #eff6ff; }
+    .upd-modal {
+      position: fixed; inset: 0; z-index: 300; background: rgba(15, 35, 66, 0.48);
+      backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 18px;
+    }
+    .upd-modal.open { display: flex; }
+    .upd-box {
+      width: min(460px, 100%); background: #ffffff; border-radius: 18px; padding: 20px 22px;
+      box-shadow: 0 24px 64px rgba(15, 45, 92, 0.28); border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .upd-ver-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px; border-radius: 12px; background: #f8fbff; border: 1px solid rgba(27,143,245,0.16);
+      font-size: 13px; font-weight: 800; color: var(--navy);
+    }
+    .upd-notes {
+      padding: 11px 13px; border-radius: 12px; background: #fff7ed; border: 1px solid #fed7aa;
+      font-size: 12px; line-height: 1.6; color: #9a3412; font-weight: 600;
+    }
   </style>
 </head>
 <body oncontextmenu="return false">
@@ -586,6 +620,10 @@
           <p id="viewSub">ซิงก์รายการ PLC อัตโนมัติกับเว็บ initial-wcs.vercel.app · รองรับ 6 แบรนด์มาตรฐาน</p>
         </div>
         <div class="topbar-right">
+          <button class="upd-pill" id="updTopPill" onclick="openUpdateModal()">
+            <span class="upd-dot"></span>
+            <span id="updTopLabel">มีอัปเดตใหม่</span>
+          </button>
           <div class="fleet-pill" id="fleetPill">
             <span class="fleet-dot"></span>
             <span id="fleetPillText">ออนไลน์ 0/1 เครื่อง</span>
@@ -1091,10 +1129,34 @@
       </div>
 
       <footer class="footbar">
-        <span>Initial Gateways Native Desktop · Multi-PLC + Built-in FX5U SoftPLC</span>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span>Initial Gateways <strong id="footVer">v1.2.0</strong> · Multi-PLC + FX5U SoftPLC</span>
+          <button class="upd-foot-btn" id="btnCheckUpd" onclick="checkForUpdates(true)">เช็คอัปเดต</button>
+        </div>
         <span>พัฒนาโดย ธนภูมิ แดงประดับ · Initial WCS Automation</span>
       </footer>
     </section>
+  </div>
+
+  <!-- Auto-Update Modal -->
+  <div class="upd-modal" id="updModal" onclick="closeUpdateModal()">
+    <div class="upd-box" onclick="event.stopPropagation()">
+      <div class="card-hd" style="margin-bottom:0;">
+        <div class="card-title" style="font-size:15.5px;" id="updModalTitle">ตรวจสอบการอัปเดต</div>
+        <button class="btn btn-ghost btn-sm" onclick="closeUpdateModal()">ปิด ×</button>
+      </div>
+      <div class="upd-ver-row">
+        <span>เวอร์ชันปัจจุบัน: <strong id="updCurVer">v1.2.0</strong></span>
+        <span>→</span>
+        <span style="color:var(--blue-deep);">เวอร์ชันล่าสุด: <strong id="updNewVer">v1.2.0</strong></span>
+      </div>
+      <div class="upd-notes" id="updNotes">กำลังตรวจสอบข้อมูลเวอร์ชันล่าสุดจากเซิร์ฟเวอร์...</div>
+      <div class="toast" id="updToast" style="margin-top:0;"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn btn-ghost btn-sm" onclick="closeUpdateModal()">ไว้ทีหลัง</button>
+        <button class="btn btn-primary btn-sm" id="btnInstallUpd" onclick="installUpdateNow()">ดาวน์โหลดและอัปเดตทันที</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -1682,6 +1744,86 @@
       switchGuidePane(id || 'mx');
     }
 
+    let latestUpdateInfo = null;
+    function openUpdateModal() {
+      const m = document.getElementById('updModal');
+      if (m) m.classList.add('open');
+    }
+    function closeUpdateModal() {
+      const m = document.getElementById('updModal');
+      if (m) m.classList.remove('open');
+    }
+    async function checkForUpdates(manual = false) {
+      const btn = document.getElementById('btnCheckUpd');
+      if (btn) btn.textContent = 'กำลังเช็ค...';
+      try {
+        const res = await fetch('/api/update/check');
+        const d = await res.json();
+        if (d.currentVersion) {
+          document.getElementById('footVer').textContent = 'v' + d.currentVersion;
+          document.getElementById('updCurVer').textContent = 'v' + d.currentVersion;
+        }
+        if (!d.ok) {
+          if (manual) {
+            document.getElementById('updModalTitle').textContent = 'ตรวจสอบอัปเดตไม่สำเร็จ';
+            document.getElementById('updNewVer').textContent = '—';
+            document.getElementById('updNotes').textContent = d.msg || 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์อัปเดตได้';
+            document.getElementById('btnInstallUpd').style.display = 'none';
+            openUpdateModal();
+          }
+          return;
+        }
+        latestUpdateInfo = d;
+        document.getElementById('updNewVer').textContent = 'v' + d.latestVersion;
+        const pill = document.getElementById('updTopPill');
+        const installBtn = document.getElementById('btnInstallUpd');
+        if (d.updateAvailable) {
+          document.getElementById('updTopLabel').textContent = `มีเวอร์ชันใหม่ v${d.latestVersion}`;
+          pill.classList.add('show');
+          document.getElementById('updModalTitle').textContent = `พบอัปเดตใหม่ v${d.latestVersion}!`;
+          document.getElementById('updNotes').textContent = (d.notes || 'ปรับปรุงประสิทธิภาพและแก้ไขบั๊ก') + (d.releasedAt ? ` (อัปเดตวันที่ ${d.releasedAt})` : '');
+          installBtn.style.display = 'inline-flex';
+          installBtn.disabled = false;
+          installBtn.textContent = 'ดาวน์โหลดและอัปเดตทันที';
+          openUpdateModal();
+        } else {
+          pill.classList.remove('show');
+          if (manual) {
+            document.getElementById('updModalTitle').textContent = 'คุณใช้เวอร์ชันล่าสุดอยู่แล้ว ✅';
+            document.getElementById('updNotes').textContent = d.notes || 'Initial Gateways ของคุณเป็นเวอร์ชันล่าสุดเรียบร้อยแล้ว';
+            installBtn.style.display = 'none';
+            openUpdateModal();
+          }
+        }
+      } catch {}
+      finally {
+        if (btn) btn.textContent = 'เช็คอัปเดต';
+      }
+    }
+    async function installUpdateNow() {
+      if (!latestUpdateInfo) return;
+      const btn = document.getElementById('btnInstallUpd');
+      btn.disabled = true;
+      btn.textContent = 'กำลังดาวน์โหลด...';
+      showToast('updToast', true, 'กำลังดาวน์โหลดเวอร์ชันใหม่จากเซิร์ฟเวอร์ กรุณารอสักครู่...');
+      try {
+        const res = await fetch('/api/update/install', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ downloadUrl: latestUpdateInfo.downloadUrl }),
+        });
+        const d = await res.json();
+        showToast('updToast', !!d.ok, d.msg);
+        if (!d.ok) {
+          btn.disabled = false;
+          btn.textContent = 'ลองอัปเดตอีกครั้ง';
+        }
+      } catch (e) {
+        showToast('updToast', false, 'ผิดพลาด: ' + e.message);
+        btn.disabled = false;
+        btn.textContent = 'ลองอัปเดตอีกครั้ง';
+      }
+    }
+
     async function shutdownApp() { try { await fetch('/api/shutdown', { method: 'POST' }); } catch {} }
 
     renderBrandGrid();
@@ -1689,6 +1831,7 @@
     loadNics();
     refreshStatus();
     setInterval(refreshStatus, 900);
+    setTimeout(() => checkForUpdates(false), 3000);
 
     // High-speed 80ms (~12.5 Hz) real-time SoftPLC I/O monitor loop
     (async function softPlcFastLoop() {

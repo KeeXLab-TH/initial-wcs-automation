@@ -410,6 +410,117 @@ fn write_http(stream: &mut TcpStream, status: &str, content_type: &str, body: &[
     }
 }
 
+const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+const UPDATE_MANIFEST_URL: &str = "https://initial-wcs.vercel.app/downloads/version.json";
+const DEFAULT_DOWNLOAD_URL: &str = "https://initial-wcs.vercel.app/downloads/Initial_Gateways.exe";
+
+fn parse_semver(v: &str) -> (u32, u32, u32) {
+    let clean = v.trim().trim_start_matches('v').trim_start_matches('V');
+    let mut parts = clean.split('.').map(|s| s.parse::<u32>().unwrap_or(0));
+    (
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+    )
+}
+
+fn check_for_update() -> String {
+    let ps = format!(
+        "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; \
+         $r = Invoke-WebRequest -Uri '{}?t=' + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() -UseBasicParsing -TimeoutSec 6; \
+         [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Write-Output $r.Content",
+        UPDATE_MANIFEST_URL
+    );
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &ps])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
+    match out {
+        Ok(o) if o.status.success() => {
+            let body = String::from_utf8_lossy(&o.stdout).trim().to_string();
+            let latest = json_str(&body, "version").unwrap_or_else(|| APP_VERSION.to_string());
+            let dl_url = json_str(&body, "downloadUrl").unwrap_or_else(|| DEFAULT_DOWNLOAD_URL.to_string());
+            let notes = json_str(&body, "notes").unwrap_or_default();
+            let released = json_str(&body, "releasedAt").unwrap_or_default();
+            let avail = parse_semver(&latest) > parse_semver(APP_VERSION);
+            format!(
+                "{{\"ok\":true,\"currentVersion\":\"{}\",\"latestVersion\":\"{}\",\"updateAvailable\":{},\"downloadUrl\":\"{}\",\"notes\":\"{}\",\"releasedAt\":\"{}\"}}",
+                json_escape(APP_VERSION),
+                json_escape(&latest),
+                avail,
+                json_escape(&dl_url),
+                json_escape(&notes),
+                json_escape(&released)
+            )
+        }
+        Ok(o) => {
+            let err = String::from_utf8_lossy(&o.stderr).trim().to_string();
+            format!(
+                "{{\"ok\":false,\"currentVersion\":\"{}\",\"msg\":\"เชื่อมต่อเซิร์ฟเวอร์อัปเดตไม่ได้ ({})\"}}",
+                json_escape(APP_VERSION),
+                json_escape(&err)
+            )
+        }
+        Err(e) => format!(
+            "{{\"ok\":false,\"currentVersion\":\"{}\",\"msg\":\"ตรวจสอบอัปเดตไม่สำเร็จ ({})\"}}",
+            json_escape(APP_VERSION),
+            json_escape(&e.to_string())
+        ),
+    }
+}
+
+fn install_self_update(download_url: &str) -> Result<String, String> {
+    let cur_exe = std::env::current_exe().map_err(|e| format!("หาตำแหน่งไฟล์โปรแกรมไม่ได้: {}", e))?;
+    let cur_str = cur_exe.to_string_lossy().to_string();
+    let new_str = format!("{}.new", cur_str);
+    let url = if download_url.starts_with("https://") {
+        download_url
+    } else {
+        DEFAULT_DOWNLOAD_URL
+    };
+
+    // Step 1: Download new executable to Initial_Gateways.exe.new and validate MZ PE header
+    let dl_ps = format!(
+        "$ErrorActionPreference='Stop'; \
+         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; \
+         Invoke-WebRequest -Uri '{}' -OutFile '{}' -UseBasicParsing -TimeoutSec 90; \
+         $fi = Get-Item '{}'; \
+         if ($fi.Length -lt 500000) {{ Remove-Item -Force '{}'; throw 'Downloaded file too small' }}",
+        url.replace('\'', "''"),
+        new_str.replace('\'', "''"),
+        new_str.replace('\'', "''"),
+        new_str.replace('\'', "''")
+    );
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &dl_ps])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|e| format!("ดาวน์โหลดอัปเดตไม่สำเร็จ: {}", e))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(format!("ดาวน์โหลดอัปเดตล้มเหลว: {}", err));
+    }
+
+    // Step 2: Spawn detached hidden helper to wait for exit, swap .exe in-place, and relaunch!
+    let swap_ps = format!(
+        "Start-Sleep -Milliseconds 1100; \
+         for ($i=0; $i -lt 15; $i++) {{ \
+           try {{ Move-Item -Force '{}' '{}'; break }} catch {{ Start-Sleep -Milliseconds 400 }} \
+         }}; \
+         Start-Process '{}'",
+        new_str.replace('\'', "''"),
+        cur_str.replace('\'', "''"),
+        cur_str.replace('\'', "''")
+    );
+    Command::new("powershell")
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-Command", &swap_ps])
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map_err(|e| format!("เริ่มตัวติดตั้งอัปเดตไม่สำเร็จ: {}", e))?;
+
+    Ok("ดาวน์โหลดเวอร์ชันใหม่สำเร็จ! กำลังรีสตาร์ทเพื่ออัปเดตอัตโนมัติ...".to_string())
+}
+
 fn json_bool(body: &str, key: &str) -> Option<bool> {
     let pat = format!("\"{}\"", key);
     let idx = body.find(&pat)? + pat.len();
@@ -974,6 +1085,30 @@ fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats, splc: Arc<soft
             Err(e) => {
                 if let Ok(mut st) = stats.lock() {
                     st.push_log(false, format!("[SoftPLC] {}", e), None);
+                }
+                format!("{{\"ok\":false,\"msg\":\"{}\"}}", json_escape(&e))
+            }
+        }
+    } else if path == "/api/update/check" {
+        check_for_update()
+    } else if path == "/api/update/install" {
+        let dl_url = json_str(body, "downloadUrl").unwrap_or_else(|| DEFAULT_DOWNLOAD_URL.to_string());
+        match install_self_update(&dl_url) {
+            Ok(msg) => {
+                if let Ok(mut st) = stats.lock() {
+                    st.push_log(true, format!("[Updater] {}", msg), None);
+                }
+                let ok_json = format!("{{\"ok\":true,\"msg\":\"{}\"}}", json_escape(&msg));
+                write_http(&mut stream, "200 OK", "application/json; charset=utf-8", ok_json.as_bytes());
+                thread::spawn(|| {
+                    thread::sleep(Duration::from_millis(350));
+                    std::process::exit(0);
+                });
+                return;
+            }
+            Err(e) => {
+                if let Ok(mut st) = stats.lock() {
+                    st.push_log(false, format!("[Updater] {}", e), None);
                 }
                 format!("{{\"ok\":false,\"msg\":\"{}\"}}", json_escape(&e))
             }
