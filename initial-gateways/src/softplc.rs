@@ -206,6 +206,20 @@ impl SoftPlcRuntime {
             }
         });
 
+        // Auto-connect MX Component Bridge on startup if GX Simulator3 & MX Component are already ready
+        let rt_auto = Arc::clone(&rt);
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(600));
+            let ready = rt_auto
+                .env
+                .lock()
+                .map(|e| e.gx_sim3_running && e.mx_component)
+                .unwrap_or(false);
+            if ready {
+                let _ = rt_auto.start_mx_bridge(1);
+            }
+        });
+
         rt
     }
 
@@ -593,13 +607,27 @@ fn handle_slmp_client(mut stream: TcpStream, state: SharedSoftPlc, stop_flag: Ar
                         for i in 0..count {
                             let b = *payload.get(i / 2).unwrap_or(&0);
                             let v = if i % 2 == 0 { (b & 0x10) != 0 } else { (b & 0x01) != 0 };
-                            s.set_bit(dev_code, head + i as u32, v);
+                            let addr = head + i as u32;
+                            let prev = s.get_bit(dev_code, addr);
+                            s.set_bit(dev_code, addr, v);
+                            if (dev_code != 0x9C || addr >= 8) && prev != v {
+                                if let Some(mx_name) = slmp_dev_to_mx_name(dev_code, addr) {
+                                    s.queue_mx_write(mx_name, if v { 1 } else { 0 });
+                                }
+                            }
                         }
                     } else {
                         for i in 0..count {
                             if i * 2 + 1 < payload.len() {
                                 let w = i16::from_le_bytes([payload[i * 2], payload[i * 2 + 1]]);
-                                s.set_word(dev_code, head + i as u32, w);
+                                let addr = head + i as u32;
+                                let prev = s.get_word(dev_code, addr);
+                                s.set_word(dev_code, addr, w);
+                                if (dev_code != 0xA8 || addr != 100) && prev != w {
+                                    if let Some(mx_name) = slmp_dev_to_mx_name(dev_code, addr) {
+                                        s.queue_mx_write(mx_name, w as i32);
+                                    }
+                                }
                             }
                         }
                     }
@@ -620,6 +648,18 @@ fn handle_slmp_client(mut stream: TcpStream, state: SharedSoftPlc, stop_flag: Ar
 
     if let Ok(mut s) = state.lock() {
         s.active_clients = s.active_clients.saturating_sub(1);
+    }
+}
+
+fn slmp_dev_to_mx_name(code: u8, addr: u32) -> Option<String> {
+    match code {
+        0x9C => Some(format!("X{:o}", addr)),
+        0x9D => Some(format!("Y{:o}", addr)),
+        0x90 => Some(format!("M{}", addr)),
+        0xA8 => Some(format!("D{}", addr)),
+        0xC1 => Some(format!("T{}", addr)),
+        0xC4 => Some(format!("C{}", addr)),
+        _ => None,
     }
 }
 
