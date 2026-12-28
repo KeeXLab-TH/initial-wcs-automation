@@ -685,11 +685,7 @@
           <span class="nav-badge" style="background:#ffedd5;color:#c2410c;">DEMO</span>
         </button>
         <div class="nav-label" style="margin-top:8px;">เครื่องมือและคู่มือ</div>
-        <button class="nav-item" onclick="switchTab('io', this)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-          ทดสอบ &amp; Force I/O
-        </button>
-        <button class="nav-item" onclick="switchTab('logs', this)">
+        <button class="nav-item" id="navLogsBtn" onclick="switchTab('logs', this)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
           บันทึก SLMP สด
           <span class="nav-badge" id="logCount">0</span>
@@ -768,7 +764,7 @@
                 <div class="kpi-sub orange" id="kpiSoftPlcAddr">127.0.0.10:5010</div>
               </div>
             </div>
-            <div class="kpi clickable" onclick="switchTab('logs', document.querySelectorAll('.nav-item')[4])" title="คลิกเพื่อดูบันทึก SLMP สด">
+            <div class="kpi clickable" onclick="switchTab('logs', document.getElementById('navLogsBtn'))" title="คลิกเพื่อดูบันทึก SLMP สด">
               <div class="kpi-ico c-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
               <div class="kpi-body">
                 <div class="kpi-label">แพ็กเก็ต SLMP</div>
@@ -1358,7 +1354,7 @@
 
       <footer class="footbar">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span>Initial Gateways <strong id="footVer">v.1.5.2</strong> · Multi-PLC + FX5U SoftPLC</span>
+          <span>Initial Gateways <strong id="footVer">v.1.5.3</strong> · Multi-PLC + FX5U SoftPLC</span>
           <button class="upd-foot-btn" id="btnCheckUpd" onclick="checkForUpdates(true)">เช็คอัปเดต</button>
         </div>
         <span>พัฒนาโดย ธนภูมิ แดงประดับ · Initial WCS Automation</span>
@@ -1585,7 +1581,6 @@
               <div class="plc-meta">${p.model} · ${p.ip}:${p.port} · ${p.protoLabel}</div>
             </div>
             <button class="btn btn-ghost btn-sm" onclick="testSinglePlc('${p.id}')">ทดสอบ</button>
-            <button class="btn btn-primary btn-sm" onclick="goIoForPlc('${p.id}')">I/O</button>
           </div>
         `;
       }).join('');

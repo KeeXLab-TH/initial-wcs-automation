@@ -1,7 +1,7 @@
 {
-  "version": "1.5.2",
-  "fileName": "Initial Gateways v.1.5.2.exe",
+  "version": "1.5.3",
+  "fileName": "Initial Gateways v.1.5.3.exe",
   "releasedAt": "2026-12-29",
   "downloadUrl": "https://initial-wcs.vercel.app/downloads/Initial_Gateways.exe",
-  "notes": "ออกแบบหน้าล็อกอิน Admin Console ใหม่ให้สวยหรูพร้อมปุ่มแสดงรหัสผ่าน และปรับข้อมูลเครื่องในฐานข้อมูลให้กะทัดรัดเพียง ~240 Bytes/เครื่อง (อัปเดตทับ 1 ไฟล์/เครื่อง ไม่เปลืองพื้นที่)"
+  "notes": "นำเมนู ทดสอบ & Force I/O ออกจากแถบด้านซ้ายเพื่อให้เมนูแอปกระชับและใช้งานง่ายขึ้น"
 }
