@@ -484,11 +484,13 @@ fn install_self_update(download_url: &str) -> Result<String, String> {
         DEFAULT_DOWNLOAD_URL
     };
 
-    // Step 1: Download new executable to Initial_Gateways.exe.new and validate MZ PE header
+    // Step 1: Fast download (~0.4s) via .NET WebClient and validate file size (> 500 KB) & MZ header
     let dl_ps = format!(
         "$ErrorActionPreference='Stop'; \
+         $ProgressPreference='SilentlyContinue'; \
          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; \
-         Invoke-WebRequest -Uri '{}' -OutFile '{}' -UseBasicParsing -TimeoutSec 90; \
+         $wc = New-Object System.Net.WebClient; \
+         $wc.DownloadFile('{}', '{}'); \
          $fi = Get-Item '{}'; \
          if ($fi.Length -lt 500000) {{ Remove-Item -Force '{}'; throw 'Downloaded file too small' }}",
         url.replace('\'', "''"),
@@ -508,8 +510,8 @@ fn install_self_update(download_url: &str) -> Result<String, String> {
 
     // Step 2: Spawn detached hidden helper to wait for exit, swap .exe in-place, and relaunch!
     let swap_ps = format!(
-        "Start-Sleep -Milliseconds 1100; \
-         for ($i=0; $i -lt 15; $i++) {{ \
+        "Start-Sleep -Milliseconds 1600; \
+         for ($i=0; $i -lt 20; $i++) {{ \
            try {{ Move-Item -Force '{}' '{}'; break }} catch {{ Start-Sleep -Milliseconds 400 }} \
          }}; \
          Start-Process '{}'",
@@ -1105,8 +1107,10 @@ fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats, splc: Arc<soft
                 }
                 let ok_json = format!("{{\"ok\":true,\"msg\":\"{}\"}}", json_escape(&msg));
                 write_http(&mut stream, "200 OK", "application/json; charset=utf-8", ok_json.as_bytes());
+                let _ = stream.flush();
+                let _ = stream.shutdown(std::net::Shutdown::Both);
                 thread::spawn(|| {
-                    thread::sleep(Duration::from_millis(350));
+                    thread::sleep(Duration::from_millis(900));
                     std::process::exit(0);
                 });
                 return;

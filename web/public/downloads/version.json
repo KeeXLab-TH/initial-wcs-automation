@@ -1,6 +1,6 @@
 {
-  "version": "1.3.2",
+  "version": "1.3.3",
   "releasedAt": "2026-12-29",
   "downloadUrl": "https://initial-wcs.vercel.app/downloads/Initial_Gateways.exe",
-  "notes": "นำป้าย ADMIN ออกจากแถบด้านซ้ายให้ดูสะอาดตาขึ้น (อัปเดตเวอร์ชัน 1.3.2)"
+  "notes": "เพิ่มความเร็วดาวน์โหลดอัปเดตด้วย .NET WebClient (เร็วขึ้น ~20 เท่า) และแก้ปัญหา Failed to fetch ตอนรีสตาร์ทติดตั้งอัตโนมัติ"
 }

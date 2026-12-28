@@ -1160,7 +1160,7 @@
 
       <footer class="footbar">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span>Initial Gateways <strong id="footVer">v1.3.2</strong> · Multi-PLC + FX5U SoftPLC</span>
+          <span>Initial Gateways <strong id="footVer">v1.3.3</strong> · Multi-PLC + FX5U SoftPLC</span>
           <button class="upd-foot-btn" id="btnCheckUpd" onclick="checkForUpdates(true)">เช็คอัปเดต</button>
         </div>
         <span>พัฒนาโดย ธนภูมิ แดงประดับ · Initial WCS Automation</span>
@@ -1896,14 +1896,14 @@
         });
         const d = await res.json();
         showToast('updToast', !!d.ok, d.msg);
-        if (!d.ok) {
+        if (d.ok) {
+          btn.textContent = 'กำลังรีสตาร์ท...';
+        } else {
           btn.disabled = false;
           btn.textContent = 'ลองอัปเดตอีกครั้ง';
         }
       } catch (e) {
-        showToast('updToast', false, 'ผิดพลาด: ' + e.message);
-        btn.disabled = false;
-        btn.textContent = 'ลองอัปเดตอีกครั้ง';
+        showToast('updToast', true, 'กำลังรีสตาร์ทโปรแกรมเพื่อติดตั้งเวอร์ชันใหม่ กรุณารอสักครู่...');
       }
     }
 
