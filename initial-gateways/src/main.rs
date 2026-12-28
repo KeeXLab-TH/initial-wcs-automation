@@ -425,11 +425,16 @@ fn parse_semver(v: &str) -> (u32, u32, u32) {
 }
 
 fn check_for_update() -> String {
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
     let ps = format!(
         "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; \
-         $r = Invoke-WebRequest -Uri '{}?t=' + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() -UseBasicParsing -TimeoutSec 6; \
-         [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Write-Output $r.Content",
-        UPDATE_MANIFEST_URL
+         [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; \
+         $r = Invoke-WebRequest -Uri '{}?t={}' -UseBasicParsing -TimeoutSec 8; \
+         Write-Output $r.Content",
+        UPDATE_MANIFEST_URL, ts
     );
     let out = Command::new("powershell")
         .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &ps])
