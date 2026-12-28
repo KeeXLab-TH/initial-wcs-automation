@@ -1959,7 +1959,7 @@ export default function Viewport3D({
         )}
 
         {/* Left Floating Vertical Tool Dock (Exact Initial 3D Viewer style) */}
-        <aside className="tool-dock glass">
+        <aside className="tool-dock glass" data-tour="sim-tool-dock">
           <button
             type="button"
             className={`dock-btn ${shading === 'edges' ? 'active' : ''}`}
@@ -2041,7 +2041,7 @@ export default function Viewport3D({
         </aside>
 
         {/* Bottom Center Floating Camera View Bar (Thai + Ctrl+1..7 SolidWorks hotkeys) */}
-        <nav className="view-bar glass" aria-label="Camera Views">
+        <nav className="view-bar glass" data-tour="sim-camera-bar" aria-label="Camera Views">
           {CAMERA_VIEWS.map((v) => (
             <button
               key={v.id}

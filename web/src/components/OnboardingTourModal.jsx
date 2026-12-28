@@ -28,7 +28,7 @@ export function detectDeviceCategory() {
   return 'pc';
 }
 
-export default function OnboardingTourModal({ open, onClose, onOpenFullGuide }) {
+export default function OnboardingTourModal({ open, onClose, onOpenFullGuide, onStartSpotlight }) {
   const [step, setStep] = useState(0);
   const [device, setDevice] = useState(() => detectDeviceCategory());
 
@@ -363,10 +363,25 @@ export default function OnboardingTourModal({ open, onClose, onOpenFullGuide }) 
                 <ArrowRight size={14} />
               </button>
             ) : (
-              <button type="button" className="tour-btn primary" onClick={handleFinish}>
-                <CheckCircle2 size={15} />
-                <span>เริ่มใช้งานเลย!</span>
-              </button>
+              <>
+                {onStartSpotlight && (
+                  <button
+                    type="button"
+                    className="tour-btn ghost"
+                    onClick={() => {
+                      try { localStorage.setItem(ONBOARDING_STORAGE_KEY, '1'); } catch {}
+                      onStartSpotlight();
+                    }}
+                  >
+                    <MousePointerClick size={14} />
+                    <span>พาชี้ปุ่มจริง</span>
+                  </button>
+                )}
+                <button type="button" className="tour-btn primary" onClick={handleFinish}>
+                  <CheckCircle2 size={15} />
+                  <span>เริ่มใช้งานเลย!</span>
+                </button>
+              </>
             )}
           </div>
         </div>

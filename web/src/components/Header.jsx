@@ -138,6 +138,7 @@ export default function Header({
         <button
           type="button"
           className="top-btn plc-launch-btn"
+          data-tour="sim-gateways-btn"
           onClick={onOpenPlcModal}
           title={`เปิด Initial Gateways (${primaryIp})`}
         >
@@ -151,6 +152,7 @@ export default function Header({
         <button
           type="button"
           className={`top-btn ${estop ? 'danger-active' : 'danger-ghost'}`}
+          data-tour="sim-estop-btn"
           onClick={() => controls.toggleEstop(!estop)}
           title="หยุดฉุกเฉิน (Emergency Stop)"
         >
@@ -167,6 +169,7 @@ export default function Header({
           <button
             type="button"
             className="top-btn running"
+            data-tour="sim-play-btn"
             disabled={estop}
             onClick={controls.stop}
           >
@@ -177,6 +180,7 @@ export default function Header({
           <button
             type="button"
             className="top-btn primary"
+            data-tour="sim-play-btn"
             disabled={estop}
             onClick={controls.start}
           >
@@ -210,6 +214,7 @@ export default function Header({
         <button
           type="button"
           className={`top-btn top-icon-btn ${dockOpen ? 'active' : ''}`}
+          data-tour="sim-inspector-toggle"
           onClick={onToggleDock}
           title="เปิด/ปิดแผงควบคุม [I]"
         >

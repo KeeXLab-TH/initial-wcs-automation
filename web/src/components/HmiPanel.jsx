@@ -59,7 +59,7 @@ export default function HmiPanel({
       {/* Mode Selector: DEMO MODE | MANUAL | PROGRAMMER */}
       <section className="control-card">
         <div className="section-label">โหมดการทำงาน (Operation Mode)</div>
-        <div className="segmented-control seg-3">
+        <div className="segmented-control seg-3" data-tour="sim-op-modes">
           <button
             type="button"
             className={`seg-btn ${activeOpMode === 'demo' ? 'active' : ''}`}

@@ -56,7 +56,7 @@ const IO_REFERENCE = [
   { addr: 'D200', festo: 'C.AQ0', dir: 'AO', desc: 'อนาล็อกควบคุมความเร็วสายพาน (0–10V / 0–4000)' },
 ];
 
-export default function UserGuideModal({ open, onClose, onReplayTour }) {
+export default function UserGuideModal({ open, onClose, onReplayTour, onStartSpotlight }) {
   const [section, setSection] = useState('quickstart');
   const [device, setDevice] = useState(() => detectDeviceCategory());
 
@@ -97,6 +97,17 @@ export default function UserGuideModal({ open, onClose, onReplayTour }) {
           </div>
 
           <div className="plc-modal-actions">
+            {onStartSpotlight && (
+              <button
+                type="button"
+                className="plc-hdr-btn"
+                onClick={onStartSpotlight}
+                title="พาชี้แนะนำปุ่มจริงทีละจุดบนหน้าจอ"
+              >
+                <MousePointerClick size={14} />
+                <span>พาชี้ปุ่มจริง</span>
+              </button>
+            )}
             <button
               type="button"
               className="plc-hdr-btn primary"

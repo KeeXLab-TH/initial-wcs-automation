@@ -110,6 +110,7 @@ export default function HomePage({
           <button
             type="button"
             className="home-v2-btn"
+            data-tour="home-guide-btn"
             onClick={onOpenGuide}
             title="คู่มือการใช้งานและทัวร์สอนใช้งาน"
           >
@@ -117,7 +118,7 @@ export default function HomePage({
             <span>คู่มือ</span>
           </button>
 
-          <button type="button" className="home-v2-btn" onClick={onOpenPlcModal}>
+          <button type="button" className="home-v2-btn" data-tour="home-gateways-btn" onClick={onOpenPlcModal}>
             <Cpu size={14} />
             <span>Initial Gateways</span>
           </button>
@@ -204,6 +205,7 @@ export default function HomePage({
               <article
                 key={proj.id}
                 className="proj-tile"
+                data-tour="home-project-card"
                 onClick={() => onOpenProject(proj)}
               >
                 <div className="proj-thumb-wrap">

@@ -12,6 +12,7 @@ import HomePage from './components/HomePage.jsx';
 import AdminConsoleModal from './components/AdminConsoleModal.jsx';
 import OnboardingTourModal, { ONBOARDING_STORAGE_KEY } from './components/OnboardingTourModal.jsx';
 import UserGuideModal from './components/UserGuideModal.jsx';
+import SpotlightWalkthrough from './components/SpotlightWalkthrough.jsx';
 import {
   auth,
   onAuthStateChanged,
@@ -52,6 +53,7 @@ export default function App() {
   const [adminModalOpen, setAdminModalOpen] = useState(false);
   const [guideModalOpen, setGuideModalOpen] = useState(false);
   const [tourModalOpen, setTourModalOpen] = useState(false);
+  const [spotlightOpen, setSpotlightOpen] = useState(false);
   const [activeProject, setActiveProject] = useState(null);
   const [projectsRefreshKey, setProjectsRefreshKey] = useState(0);
   const [gatewayRouteTarget, setGatewayRouteTarget] = useState({ plcId: null, subTab: 'list' });
@@ -267,6 +269,19 @@ export default function App() {
     } else {
       navigateTo({ page: 'home' });
     }
+  };
+
+  const startSpotlightTour = () => {
+    setTourModalOpen(false);
+    setGuideModalOpen(false);
+    setPlcModalOpen(false);
+    setAdminModalOpen(false);
+    if (activeProject) {
+      navigateTo({ page: 'project', projectId: activeProject.id, tab: activeTab }, { replace: true });
+    } else {
+      navigateTo({ page: 'home' }, { replace: true });
+    }
+    setTimeout(() => setSpotlightOpen(true), 120);
   };
 
   const handleSelectInspectorTab = (tab) => {
@@ -918,12 +933,20 @@ export default function App() {
           open={guideModalOpen}
           onClose={closeGuidePage}
           onReplayTour={() => setTourModalOpen(true)}
+          onStartSpotlight={startSpotlightTour}
         />
 
         <OnboardingTourModal
           open={tourModalOpen}
           onClose={() => setTourModalOpen(false)}
           onOpenFullGuide={openGuidePage}
+          onStartSpotlight={startSpotlightTour}
+        />
+
+        <SpotlightWalkthrough
+          open={spotlightOpen}
+          mode="home"
+          onClose={() => setSpotlightOpen(false)}
         />
 
         <PlcConfigModal
@@ -1003,12 +1026,24 @@ export default function App() {
         open={guideModalOpen}
         onClose={closeGuidePage}
         onReplayTour={() => setTourModalOpen(true)}
+        onStartSpotlight={startSpotlightTour}
       />
 
       <OnboardingTourModal
         open={tourModalOpen}
         onClose={() => setTourModalOpen(false)}
         onOpenFullGuide={openGuidePage}
+        onStartSpotlight={startSpotlightTour}
+      />
+
+      <SpotlightWalkthrough
+        open={spotlightOpen}
+        mode="sim"
+        onClose={() => setSpotlightOpen(false)}
+        onEnsureInspectorTab={(tab) => {
+          setDockOpen(true);
+          setActiveTab(tab);
+        }}
       />
 
       {/* Full-Screen Admin Console (Firebase Users & Projects) */}
@@ -1046,7 +1081,7 @@ export default function App() {
             </button>
           </div>
 
-          <div className="inspector-tabs">
+          <div className="inspector-tabs" data-tour="sim-inspector-tabs">
             <button
               type="button"
               className={`inspector-tab ${activeTab === 'hmi' ? 'active' : ''}`}
