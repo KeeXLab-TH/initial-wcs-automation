@@ -3,6 +3,7 @@ node_modules/
 web/dist/
 sim-engine/target/
 initial-gateways/target/
+initial-softplc/target/
 
 # Environment & Secrets
 .env
