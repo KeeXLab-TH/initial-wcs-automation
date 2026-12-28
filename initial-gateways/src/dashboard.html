@@ -162,8 +162,8 @@
     .fleet-pill.online .fleet-dot { background: #22c55e; box-shadow: 0 0 8px rgba(34,197,94,0.7); }
     .fleet-pill.partial .fleet-dot { background: #fb9020; }
 
-    .workspace { flex: 1; padding: 16px 20px 14px; display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: hidden; }
-    .view { display: none; flex-direction: column; gap: 14px; flex: 1; min-height: 0; }
+    .workspace { flex: 1; padding: 14px 18px 12px; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: hidden; }
+    .view { display: none; flex-direction: column; gap: 12px; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
     .view.active { display: flex; }
 
     /* Vibrant KPI Cards */
@@ -314,17 +314,25 @@
     /* SoftPLC Vibrant Light Studio Banner & Grid */
     .splc-rack-banner {
       background: linear-gradient(135deg, #1b8ff5 0%, #0e6fd1 60%, #0f3f88 100%);
-      color: #ffffff; border-radius: 16px; padding: 14px 18px;
+      color: #ffffff; border-radius: 16px; padding: 12px 16px;
       display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0;
-      box-shadow: 0 8px 24px rgba(27, 143, 245, 0.26);
+      box-shadow: 0 8px 24px rgba(27, 143, 245, 0.24);
+      overflow: hidden;
     }
-    .splc-rack-left { display: flex; align-items: center; gap: 14px; }
+    .splc-rack-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+    .splc-rack-info { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
     .splc-led-strip {
-      display: flex; align-items: center; gap: 10px;
-      background: rgba(255, 255, 255, 0.16); backdrop-filter: blur(8px);
-      padding: 6px 13px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.26);
+      display: inline-flex; align-items: center; gap: 9px; width: fit-content; flex-wrap: wrap;
+      background: rgba(255, 255, 255, 0.14); backdrop-filter: blur(8px);
+      padding: 4px 11px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.22);
     }
-    .splc-led-item { display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.04em; color: #ffffff; }
+    .splc-led-item { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 800; letter-spacing: 0.04em; color: #ffffff; white-space: nowrap; }
+    .splc-env-mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .splc-env-tile {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+      padding: 7px 9px; border-radius: 10px; background: #f8fbff; border: 1px solid var(--border); min-width: 0;
+    }
+    .splc-env-tile-lbl { font-size: 10.5px; font-weight: 800; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
     .splc-led { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); }
     .splc-led.green { background: #4ade80; box-shadow: 0 0 10px #4ade80; }
     .splc-led.blue { background: #7dd3fc; box-shadow: 0 0 10px #7dd3fc; }
@@ -709,23 +717,25 @@
           </div>
 
           <!-- Sub-view B: Mitsubishi FX5U SoftPLC Workspace -->
-          <div id="spDetailView" style="display:none; flex-direction:column; gap:14px; flex:1; min-height:0;">
+          <div id="spDetailView" style="display:none; flex-direction:column; gap:11px; flex:1; min-height:0;">
           <div class="splc-rack-banner">
             <div class="splc-rack-left">
               <button class="splc-back-btn" onclick="closeSoftPlcModel()">← ทุกรุ่น</button>
-              <div class="splc-led-strip">
-                <span class="splc-led-item"><span class="splc-led green"></span>PWR</span>
-                <span class="splc-led-item"><span class="splc-led green" id="spLedRun"></span>RUN</span>
-                <span class="splc-led-item"><span class="splc-led" id="spLedAlm"></span>ALM</span>
-                <span class="splc-led-item"><span class="splc-led blue" id="spLedSlmp"></span>SLMP</span>
-                <span class="splc-led-item"><span class="splc-led" id="spLedGx"></span>GX SIM3</span>
-              </div>
-              <div>
+              <div class="splc-rack-info">
                 <div class="splc-addr-row">
                   <div class="splc-addr-big" id="spBannerAddr">127.0.0.10:5010</div>
                   <span class="splc-state-pill run" id="spStatePill">● RUNNING · ปกติ</span>
                 </div>
-                <div class="splc-meta-sm">FX5U Virtual CPU · SLMP :5010 + Modbus :502 · Clients: <span id="spClients">0</span> · Packets: <span id="spPkts">0</span></div>
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <div class="splc-led-strip">
+                    <span class="splc-led-item"><span class="splc-led green"></span>PWR</span>
+                    <span class="splc-led-item"><span class="splc-led green" id="spLedRun"></span>RUN</span>
+                    <span class="splc-led-item"><span class="splc-led" id="spLedAlm"></span>ALM</span>
+                    <span class="splc-led-item"><span class="splc-led blue" id="spLedSlmp"></span>SLMP</span>
+                    <span class="splc-led-item"><span class="splc-led" id="spLedGx"></span>GX SIM3</span>
+                  </div>
+                  <span class="splc-meta-sm" style="margin:0;">SLMP :5010 · Modbus :502 · Clients: <strong id="spClients" style="color:#fff;">0</strong> · Pkts: <strong id="spPkts" style="color:#fff;">0</strong></span>
+                </div>
               </div>
             </div>
             <div class="splc-rack-actions">
@@ -734,76 +744,78 @@
                 <span class="splc-slide-txt stop">STOP</span>
                 <span class="splc-slide-knob"></span>
               </button>
-              <button class="btn btn-sm btn-orange" onclick="addSoftPlcToFleet()">+ เพิ่มเข้า Fleet &amp; ซิงก์เว็บ</button>
+              <button class="btn btn-sm btn-orange" onclick="addSoftPlcToFleet()" title="เพิ่ม SoftPLC เข้า Fleet และซิงก์ไปเว็บ">+ ซิงก์เว็บ</button>
             </div>
           </div>
 
-          <div class="grid-2">
-            <div class="card">
-              <div class="card-hd">
-                <div class="card-title">ตั้งค่า Virtual IP Address ของ SoftPLC</div>
-                <span class="card-tag">SLMP 3E Binary</span>
+          <div class="grid-2" style="gap:11px;">
+            <div class="card" style="padding:12px 14px;">
+              <div class="card-hd" style="margin-bottom:8px;">
+                <div class="card-title">ตั้งค่า Virtual IP ของ SoftPLC</div>
+                <span class="card-tag">SLMP 3E · Modbus</span>
               </div>
-              <div class="splc-presets">
-                <button class="splc-preset" onclick="document.getElementById('spIp').value='127.0.0.10'">127.0.0.10 (Local ทันที)</button>
-                <button class="splc-preset" onclick="document.getElementById('spIp').value='192.168.3.10'">192.168.3.10 (FX5U LAN)</button>
-                <button class="splc-preset" onclick="document.getElementById('spIp').value='0.0.0.0'">0.0.0.0 (ทุกการ์ดแลน)</button>
+              <div class="splc-presets" style="margin-bottom:7px;">
+                <button class="splc-preset" onclick="document.getElementById('spIp').value='127.0.0.10'">127.0.0.10 (Local)</button>
+                <button class="splc-preset" onclick="document.getElementById('spIp').value='192.168.3.10'">192.168.3.10 (LAN)</button>
+                <button class="splc-preset" onclick="document.getElementById('spIp').value='0.0.0.0'">0.0.0.0 (ทั้งหมด)</button>
               </div>
               <div class="form-row">
-                <div class="field"><label>Virtual IP</label><input id="spIp" value="127.0.0.10" /></div>
-                <div class="field" style="flex:0 0 76px;"><label>Port</label><input id="spPort" value="5010" /></div>
-                <button class="btn btn-primary" onclick="startSoftPlc()">เริ่ม / ใช้ IP นี้</button>
-                <button class="btn btn-danger" onclick="stopSoftPlc()">หยุด</button>
+                <div class="field"><label>Virtual IP</label><input id="spIp" value="127.0.0.10" style="height:33px;font-size:12.5px;" /></div>
+                <div class="field" style="flex:0 0 68px;"><label>Port</label><input id="spPort" value="5010" style="height:33px;font-size:12.5px;" /></div>
+                <button class="btn btn-primary btn-sm" style="height:33px;" onclick="startSoftPlc()">ใช้ IP นี้</button>
+                <button class="btn btn-danger btn-sm" style="height:33px;" onclick="stopSoftPlc()">หยุด</button>
               </div>
-              <div class="form-row" style="margin-top:9px; padding-top:9px; border-top:1px dashed var(--border);">
-                <div class="field"><label>เพิ่ม Secondary Virtual IP บนการ์ดแลน Windows</label><input id="spNic" value="Ethernet" /></div>
-                <button class="btn btn-ghost" onclick="addSoftPlcLanIp()">+ เพิ่มบนการ์ดแลน</button>
+              <div class="form-row" style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
+                <div class="field"><label>เพิ่ม Secondary Virtual IP บนการ์ดแลน Windows</label><input id="spNic" value="Ethernet" style="height:32px;font-size:12px;" /></div>
+                <button class="btn btn-ghost btn-sm" style="height:32px;" onclick="addSoftPlcLanIp()">+ เพิ่มบนการ์ดแลน</button>
               </div>
-              <div class="toast" id="spToast"></div>
+              <div class="toast" id="spToast" style="margin-top:7px;padding:6px 10px;font-size:11.5px;"></div>
             </div>
 
-            <div class="card" style="gap:7px;">
-              <div class="card-hd" style="margin-bottom:2px;">
-                <div class="card-title">GX Works3 / Simulator3 &amp; โปรแกรมในตัว</div>
-                <div style="display:flex;gap:5px;">
-                  <button class="btn btn-primary btn-sm" onclick="openGuideSection('mx')">วิธีใช้งาน / MX คืออะไร?</button>
+            <div class="card" style="padding:12px 14px; gap:8px;">
+              <div class="card-hd" style="margin-bottom:0;">
+                <div class="card-title">GX Simulator3 &amp; MX Bridge</div>
+                <div style="display:flex;gap:5px;flex-shrink:0;">
+                  <button class="btn btn-primary btn-sm" onclick="openGuideSection('mx')">คู่มือ MX</button>
                   <button class="btn btn-ghost btn-sm" onclick="rescanSoftPlcEnv()">สแกน</button>
                 </div>
               </div>
-              <div class="splc-env-row">
-                <strong>Mitsubishi GX Works3 (GPPW3)</strong>
-                <span class="splc-env-pill" id="spEnvGx3">...</span>
+              <div class="splc-env-mini-grid">
+                <div class="splc-env-tile">
+                  <span class="splc-env-tile-lbl">GX Works3</span>
+                  <span class="splc-env-pill" id="spEnvGx3">...</span>
+                </div>
+                <div class="splc-env-tile">
+                  <span class="splc-env-tile-lbl">GX Simulator3</span>
+                  <span class="splc-env-pill" id="spEnvSim3">...</span>
+                </div>
+                <div class="splc-env-tile">
+                  <span class="splc-env-tile-lbl">MX Component</span>
+                  <span class="splc-env-pill" id="spEnvMx">...</span>
+                </div>
               </div>
-              <div class="splc-env-row">
-                <strong>GX Simulator3 Process</strong>
-                <span class="splc-env-pill" id="spEnvSim3">...</span>
-              </div>
-              <div class="splc-env-row">
-                <strong>MX Component COM</strong>
-                <span class="splc-env-pill" id="spEnvMx">...</span>
-              </div>
-              <div class="splc-env-row" style="background:#eff6ff; border-color:#bfdbfe; gap:8px;">
+              <div class="splc-env-row" style="background:#eff6ff; border-color:#bfdbfe; gap:8px; padding:7px 10px;">
                 <div style="min-width:0;">
-                  <strong style="color:#1e3a8a;">เชื่อม GX Simulator3 สด (MX Bridge)</strong>
-                  <div style="font-size:10.5px; color:#1d4ed8;" id="spMxStatus">พร้อมเชื่อม Logical Station</div>
+                  <strong style="color:#1e3a8a;font-size:12px;">เชื่อม GX Simulator3 สด (MX)</strong>
+                  <div style="font-size:10.5px; color:#1d4ed8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="spMxStatus">พร้อมเชื่อม Logical Station</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
-                  <span style="font-size:11px;font-weight:700;color:var(--muted);">Stn</span>
-                  <input id="spMxStation" value="1" style="width:42px;height:28px;border:1px solid #cbd5e1;border-radius:8px;text-align:center;font-weight:800;font-size:12px;color:var(--navy);" />
-                  <button class="btn btn-sm btn-green" id="spBtnMx" onclick="toggleMxBridge()">เชื่อมต่อ MX</button>
+                  <span style="font-size:10.5px;font-weight:700;color:var(--muted);">Stn</span>
+                  <input id="spMxStation" value="1" style="width:36px;height:27px;border:1px solid #cbd5e1;border-radius:7px;text-align:center;font-weight:800;font-size:12px;color:var(--navy);" />
+                  <button class="btn btn-sm btn-green" style="height:27px;padding:0 10px;" id="spBtnMx" onclick="toggleMxBridge()">เชื่อมต่อ MX</button>
                 </div>
               </div>
-              <div class="splc-env-row" style="background:#fff7ed; border-color:#fed7aa;">
-                <div>
-                  <strong style="color:#9a3412;">โปรแกรม Conveyor อัตโนมัติในตัว</strong>
-                  <div style="font-size:10.5px; color:#c2410c;">ทดสอบคู่กับเว็บ 3D (PROGRAMMER MODE) ได้ทันที</div>
+              <div class="splc-env-row" style="background:#fff7ed; border-color:#fed7aa; padding:7px 10px;">
+                <div style="min-width:0;">
+                  <strong style="color:#9a3412;font-size:12px;">โปรแกรม Conveyor อัตโนมัติในตัว</strong>
+                  <div style="font-size:10.5px; color:#c2410c;">ทดสอบคู่กับเว็บ 3D (PROGRAMMER MODE) ทันที</div>
                 </div>
-                <button class="btn btn-sm btn-orange" id="spBtnDemo" onclick="toggleSoftPlcDemo()">เปิดโปรแกรม</button>
+                <button class="btn btn-sm btn-orange" style="height:27px;flex-shrink:0;" id="spBtnDemo" onclick="toggleSoftPlcDemo()">เปิดโปรแกรม</button>
               </div>
             </div>
           </div>
 
-          <div class="card" style="flex:1; min-height:0;">
+          <div class="card" style="padding:12px 14px; flex-shrink:0;">
             <div class="card-hd" style="margin-bottom:8px;">
               <div class="card-title">มอนิเตอร์ I/O สดของ SoftPLC (คลิก Bit เพื่อ Force ได้ทันที)</div>
               <span class="card-tag">X0–X7 · Y0–Y7 · D100 / D200</span>
