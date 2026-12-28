@@ -383,6 +383,23 @@
       cursor: pointer; white-space: nowrap;
     }
     .splc-back-btn:hover { background: rgba(255,255,255,0.28); }
+    .sp-help-modal {
+      position: fixed; inset: 0; z-index: 200; background: rgba(15, 35, 66, 0.45);
+      backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 18px;
+    }
+    .sp-help-modal.open { display: flex; }
+    .sp-help-box {
+      width: min(680px, 100%); max-height: 86vh; overflow-y: auto;
+      background: #ffffff; border-radius: 18px; padding: 20px 22px;
+      box-shadow: 0 24px 64px rgba(15, 45, 92, 0.28); border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .sp-help-step {
+      padding: 11px 13px; border-radius: 12px; background: #f8fbff; border: 1px solid rgba(27,143,245,0.16);
+      font-size: 12.5px; line-height: 1.6; color: #334155;
+    }
+    .sp-help-step strong { color: var(--navy); }
+    .sp-help-step code { background: #e0f2fe; color: #0369a1; padding: 1px 6px; border-radius: 5px; font-weight: 700; }
     .splc-io-strip { display: grid; grid-template-columns: 1fr 1fr 225px; gap: 12px; align-items: stretch; }
     .splc-bit-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
     .splc-bit {
@@ -659,7 +676,10 @@
             <div class="card" style="gap:7px;">
               <div class="card-hd" style="margin-bottom:2px;">
                 <div class="card-title">GX Works3 / Simulator3 &amp; โปรแกรมในตัว</div>
-                <button class="btn btn-ghost btn-sm" onclick="rescanSoftPlcEnv()">สแกน</button>
+                <div style="display:flex;gap:5px;">
+                  <button class="btn btn-primary btn-sm" onclick="toggleSpHelp(true)">วิธีใช้งาน / MX คืออะไร?</button>
+                  <button class="btn btn-ghost btn-sm" onclick="rescanSoftPlcEnv()">สแกน</button>
+                </div>
               </div>
               <div class="splc-env-row">
                 <strong>Mitsubishi GX Works3 (GPPW3)</strong>
@@ -786,6 +806,36 @@
         <span>พัฒนาโดย ธนภูมิ แดงประดับ · Initial WCS Automation</span>
       </footer>
     </section>
+  </div>
+
+  <!-- Built-in Step-by-Step Guide Modal for SoftPLC & MX Component -->
+  <div class="sp-help-modal" id="spHelpModal" onclick="toggleSpHelp(false)">
+    <div class="sp-help-box" onclick="event.stopPropagation()">
+      <div class="card-hd" style="margin-bottom:0;">
+        <div class="card-title" style="font-size:15.5px;">คู่มือใช้งาน SoftPLC &amp; ทำไมต้องใช้ MX Component?</div>
+        <button class="btn btn-ghost btn-sm" onclick="toggleSpHelp(false)">ปิด ×</button>
+      </div>
+
+      <div class="sp-help-step" style="background:#fff7ed; border-color:#fed7aa;">
+        <strong>ทำไม GX Simulator3 ถึงต้องใช้ MX Component?</strong><br/>
+        ปกติตัวจำลอง <strong>GX Simulator3</strong> ที่มากับ GX Works3 จะปิดไม่ให้โปรแกรมภายนอกต่อผ่านพอร์ต Ethernet (SLMP 5010) โดยตรง — Mitsubishi จึงทำไลบรารีทางการชื่อ <strong>MX Component</strong> (<code>ActUtlType64 / ActProgType64</code>) ไว้เป็น “สะพาน” ให้โปรแกรมภายนอกดึงค่า <code>X / Y / M / D</code> จาก GX Simulator3 ออกมาได้ครับ
+      </div>
+
+      <div class="sp-help-step">
+        <strong>วิธีที่ 1: ใช้งานทันทีแบบ “ไม่ต้องลง MX Component” (Built-in Rust FX5U CPU)</strong><br/>
+        1. กดปุ่ม <strong>+ เพิ่มเข้า Fleet &amp; ซิงก์เว็บ</strong> ด้านบน (SoftPLC เปิดพร้อมใช้ที่ <code>127.0.0.10:5010</code> แล้ว)<br/>
+        2. กดปุ่มสีส้ม <strong>เปิดโปรแกรม (Conveyor อัตโนมัติในตัว)</strong> และกด <strong>▶ RUN</strong><br/>
+        3. เปิดเว็บ <code>initial-wcs.vercel.app</code> → หน้า <strong>Initial Gateways</strong> จะเห็น SoftPLC ออนไลน์ <code>1ms</code> → สลับโหมดเป็น <strong>PROGRAMMER</strong> เพื่อดู SoftPLC คุมเครื่อง 3D สดๆ ได้ทันที!
+      </div>
+
+      <div class="sp-help-step">
+        <strong>วิธีที่ 2: เชื่อมต่อกับ GX Works3 ของแท้ (ต้องติดตั้ง MX Component v4 หรือ v5)</strong><br/>
+        1. ติดตั้ง <strong>Mitsubishi MX Component</strong> บนเครื่อง Windows (ลงครั้งเดียวจบ)<br/>
+        2. เปิดโปรแกรม <strong>Communication Setup Utility</strong> ของ MX Component → กด <strong>Wizard</strong> → ตั้ง <code>Logical Station Number = 0</code> → เลือก <strong>GX Simulator3 (FX5U)</strong> แล้วกด Finish<br/>
+        3. เปิด <strong>GX Works3</strong> → เขียน Ladder ของคุณ → กด <strong>Debug → Start Simulation</strong><br/>
+        4. กลับมากดปุ่ม <strong>สแกน</strong> ในหน้านี้ สถานะทั้ง 3 ช่องจะขึ้นสีเขียว <strong>✅</strong> และต่อเข้าเว็บ 3D ผ่าน Virtual IP <code>127.0.0.10:5010</code> ได้เหมือนมี FX5U จริงทุกประการ!
+      </div>
+    </div>
   </div>
 
   <script>
@@ -1263,6 +1313,11 @@
         showToast('spToast', true, `มี SoftPLC (${spBindIp}:${spBindPort}) อยู่ใน Fleet แล้ว`);
       }
     }
+    function toggleSpHelp(show) {
+      const m = document.getElementById('spHelpModal');
+      if (m) m.classList.toggle('open', !!show);
+    }
+
     async function shutdownApp() { try { await fetch('/api/shutdown', { method: 'POST' }); } catch {} }
 
     renderBrandGrid();
