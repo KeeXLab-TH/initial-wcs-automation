@@ -29,6 +29,7 @@ import {
   query,
   orderBy,
   where,
+  onSnapshot,
 } from 'firebase/firestore';
 
 export const firebaseConfig = {
@@ -378,6 +379,65 @@ export async function syncUserProfile(user, extra = {}) {
     console.warn('Firestore profile sync skipped (check Firestore rules):', err?.message);
     return fallback;
   }
+}
+
+export const ONLINE_TIMEOUT_MS = 45_000;
+
+export function isUserOnline(userDoc, nowMs = Date.now()) {
+  if (!userDoc || !userDoc.isOnline || !userDoc.lastActiveMs) return false;
+  return nowMs - Number(userDoc.lastActiveMs) <= ONLINE_TIMEOUT_MS;
+}
+
+export function formatLastSeen(lastActiveMs, nowMs = Date.now()) {
+  if (!lastActiveMs) return 'ยังไม่เคยออนไลน์';
+  const diffSec = Math.max(0, Math.floor((nowMs - Number(lastActiveMs)) / 1000));
+  if (diffSec < 60) return 'เมื่อสักครู่';
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins} นาทีที่แล้ว`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} ชม. ที่แล้ว`;
+  const days = Math.floor(hrs / 24);
+  return `${days} วันที่แล้ว`;
+}
+
+export async function heartbeatUserPresence(uid, page = '') {
+  if (!uid) return;
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      isOnline: true,
+      lastActiveMs: Date.now(),
+      ...(page ? { lastActivePage: page } : {}),
+    });
+  } catch {
+    // ignore if offline or doc not yet created
+  }
+}
+
+export async function setUserOffline(uid) {
+  if (!uid) return;
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      isOnline: false,
+      lastActiveMs: Date.now(),
+    });
+  } catch {
+    // ignore
+  }
+}
+
+// Live real-time Firestore subscription for Admin Console (instant Online/Offline & new user updates)
+export function subscribeAllUsers(onUpdate, onError) {
+  const q = query(collection(db, 'users'), orderBy('createdAt', 'desc'));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+      onUpdate?.(list);
+    },
+    (err) => {
+      onError?.(err);
+    }
+  );
 }
 
 // ===== Firestore Users CRUD (auto-purges expired non-admin accounts on fetch!) =====

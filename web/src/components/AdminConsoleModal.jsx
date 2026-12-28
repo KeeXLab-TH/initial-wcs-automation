@@ -14,11 +14,16 @@ import {
   UserCheck,
   Clock,
   Check,
+  Copy,
+  Radio,
 } from 'lucide-react';
 import {
   EXPIRY_OPTIONS,
   formatRemainingTime,
   fetchAllUsers,
+  subscribeAllUsers,
+  isUserOnline,
+  formatLastSeen,
   updateUserProfile,
   approveUserWithExpiry,
   updateUserExpiry,
@@ -60,9 +65,11 @@ export default function AdminConsoleModal({
 
   // Filters & per-user expiry selection draft
   const [userSearch, setUserSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState('all'); // all | pending | active | admin | instructor | student
+  const [roleFilter, setRoleFilter] = useState('all'); // all | online | pending | active | admin | instructor | student
   const [projSearch, setProjSearch] = useState('');
   const [pendingExpiryDraft, setPendingExpiryDraft] = useState({}); // { [uid]: '30d' }
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [copiedUid, setCopiedUid] = useState(null);
 
   // New Project form
   const [showNewProj, setShowNewProj] = useState(false);
@@ -104,8 +111,31 @@ export default function AdminConsoleModal({
   }, []);
 
   useEffect(() => {
-    if (open) loadData();
+    if (!open) return;
+    loadData();
+    // Subscribe live to Firestore users collection for instant Online/Offline presence updates
+    const unsub = subscribeAllUsers((liveList) => {
+      setUsers(liveList);
+    });
+    // Tick every 5s so stale heartbeats (>45s) immediately flip to Offline accurately
+    const tick = setInterval(() => setNowMs(Date.now()), 5000);
+    return () => {
+      unsub?.();
+      clearInterval(tick);
+    };
   }, [open, loadData]);
+
+  const handleCopyEmail = (uid, email) => {
+    if (!email) return;
+    try {
+      navigator.clipboard?.writeText(email);
+      setCopiedUid(uid);
+      flashToast(`คัดลอกอีเมล ${email} แล้ว`);
+      setTimeout(() => setCopiedUid(null), 1600);
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -116,9 +146,15 @@ export default function AdminConsoleModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  const onlineCount = useMemo(
+    () => users.filter((u) => isUserOnline(u, nowMs)).length,
+    [users, nowMs]
+  );
+
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
     return users.filter((u) => {
+      if (roleFilter === 'online' && !isUserOnline(u, nowMs)) return false;
       if (roleFilter === 'pending' && u.status !== 'pending') return false;
       if (roleFilter === 'active' && u.status !== 'active') return false;
       if (
@@ -134,7 +170,7 @@ export default function AdminConsoleModal({
         (u.email || '').toLowerCase().includes(q)
       );
     });
-  }, [users, userSearch, roleFilter]);
+  }, [users, userSearch, roleFilter, nowMs]);
 
   const filteredProjects = useMemo(() => {
     const q = projSearch.trim().toLowerCase();
@@ -332,6 +368,15 @@ export default function AdminConsoleModal({
               </div>
             </div>
             <div className="admin-kpi-card">
+              <div className="admin-kpi-icon green">
+                <Radio size={18} />
+              </div>
+              <div>
+                <span className="admin-kpi-label">ออนไลน์ตอนนี้</span>
+                <strong className="admin-kpi-val mono">{onlineCount} / {users.length}</strong>
+              </div>
+            </div>
+            <div className="admin-kpi-card">
               <div className="admin-kpi-icon orange">
                 <Clock size={18} />
               </div>
@@ -347,15 +392,6 @@ export default function AdminConsoleModal({
               <div>
                 <span className="admin-kpi-label">โปรเจกต์ทั้งหมด</span>
                 <strong className="admin-kpi-val mono">{projects.length}</strong>
-              </div>
-            </div>
-            <div className="admin-kpi-card">
-              <div className="admin-kpi-icon green">
-                <UserCheck size={18} />
-              </div>
-              <div>
-                <span className="admin-kpi-label">โปรเจกต์ที่เปิดใช้งาน</span>
-                <strong className="admin-kpi-val mono">{activeProjCount}</strong>
               </div>
             </div>
           </div>
@@ -383,8 +419,9 @@ export default function AdminConsoleModal({
                 <div className="plc-filter-pills">
                   {[
                     { id: 'all', label: `ทั้งหมด (${users.length})` },
+                    { id: 'online', label: `ออนไลน์ (${onlineCount})` },
                     { id: 'pending', label: `รออนุมัติ (${pendingCount})` },
-                    { id: 'active', label: 'ใช้งานอยู่' },
+                    { id: 'active', label: 'อนุมัติแล้ว' },
                     { id: 'admin', label: 'Admin' },
                     { id: 'instructor', label: 'Instructor' },
                     { id: 'student', label: 'Student' },
@@ -411,7 +448,8 @@ export default function AdminConsoleModal({
                     <thead>
                       <tr>
                         <th>ผู้ใช้งาน</th>
-                        <th>อีเมล</th>
+                        <th>อีเมล &amp; สมัครเมื่อ</th>
+                        <th>ออนไลน์ / ออฟไลน์</th>
                         <th>บทบาท</th>
                         <th>อายุการใช้งาน</th>
                         <th>สถานะ / อนุมัติ</th>
@@ -423,14 +461,19 @@ export default function AdminConsoleModal({
                         const isSelf = u.uid === currentUser?.uid;
                         const isPending = u.status === 'pending';
                         const isAdminRow = u.role === 'admin';
+                        const onlineNow = isUserOnline(u, nowMs);
                         const selectedExpiry =
                           pendingExpiryDraft[u.uid] || u.expiryPreset || (isAdminRow ? 'never' : '30d');
                         return (
                           <tr key={u.uid} className={isPending ? 'row-pending' : ''}>
                             <td>
                               <div className="admin-user-cell">
-                                <span className="admin-avatar">
+                                <span className="admin-avatar admin-avatar-presence">
                                   {(u.displayName || u.email || 'U').charAt(0).toUpperCase()}
+                                  <span
+                                    className={`presence-dot ${onlineNow ? 'on' : 'off'}`}
+                                    title={onlineNow ? 'ออนไลน์อยู่' : 'ออฟไลน์'}
+                                  />
                                 </span>
                                 <div>
                                   <strong>{u.displayName || 'ไม่ระบุชื่อ'}</strong>
@@ -441,8 +484,34 @@ export default function AdminConsoleModal({
                                 </div>
                               </div>
                             </td>
-                            <td className="mono" style={{ fontSize: 12 }}>
-                              {u.email}
+                            <td>
+                              <div className="admin-email-cell">
+                                <span className="mono">{u.email || '—'}</span>
+                                {u.email && (
+                                  <button
+                                    type="button"
+                                    className="admin-copy-btn"
+                                    onClick={() => handleCopyEmail(u.uid, u.email)}
+                                    title="คัดลอกอีเมล"
+                                  >
+                                    {copiedUid === u.uid ? <Check size={12} /> : <Copy size={12} />}
+                                  </button>
+                                )}
+                              </div>
+                              <div className="admin-sub-meta">
+                                สมัครเมื่อ {formatDate(u.createdAt)}
+                              </div>
+                            </td>
+                            <td>
+                              <div className={`admin-presence-pill ${onlineNow ? 'is-online' : 'is-offline'}`}>
+                                <span className="p-dot" />
+                                <span>{onlineNow ? 'ออนไลน์' : 'ออฟไลน์'}</span>
+                              </div>
+                              <div className="admin-sub-meta">
+                                {onlineNow
+                                  ? u.lastActivePage || '/home'
+                                  : formatLastSeen(u.lastActiveMs, nowMs)}
+                              </div>
                             </td>
                             <td>
                               <select

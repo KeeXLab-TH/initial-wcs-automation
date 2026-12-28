@@ -9929,3 +9929,236 @@ textarea {
   font-size: 12px;
   border-radius: 9px;
 }
+
+/* ==========================================================================
+   ADMIN LIVE PRESENCE INDICATORS & EMAIL COPY CELL
+   ========================================================================== */
+.admin-avatar-presence {
+  position: relative;
+}
+
+.presence-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+}
+
+.presence-dot.on {
+  background: #22c55e;
+  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.25);
+}
+
+.presence-dot.off {
+  background: #94a3b8;
+}
+
+.admin-email-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--navy);
+}
+
+.admin-copy-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid rgba(15, 45, 92, 0.12);
+  background: #f8fafc;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.14s;
+}
+
+.admin-copy-btn:hover {
+  background: #eff6ff;
+  border-color: var(--blue);
+  color: var(--blue-deep);
+}
+
+.admin-sub-meta {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.admin-presence-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  width: fit-content;
+}
+
+.admin-presence-pill .p-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.admin-presence-pill.is-online {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.admin-presence-pill.is-online .p-dot {
+  box-shadow: 0 0 8px rgba(22, 163, 74, 0.8);
+}
+
+.admin-presence-pill.is-offline {
+  background: #f1f5f9;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+}
+
+/* ==========================================================================
+   5-SECOND ANIMATED WELCOME POPUP ON LOGIN
+   ========================================================================== */
+@keyframes welcomeSlideDown {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -24px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes welcomeDrain {
+  from { width: 100%; }
+  to { width: 0%; }
+}
+
+.welcome-pop-wrap {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 18px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 180;
+  width: min(420px, calc(100vw - 24px));
+  animation: welcomeSlideDown 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: auto;
+}
+
+.welcome-pop-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 16px 17px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(22px) saturate(1.8);
+  border: 1px solid rgba(27, 143, 245, 0.25);
+  box-shadow:
+    0 20px 54px rgba(15, 45, 92, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  overflow: hidden;
+}
+
+.welcome-pop-emblem {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #eff6ff, #fff7ed);
+  border: 1px solid rgba(27, 143, 245, 0.2);
+  padding: 5px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: tourFloat 2.8s ease-in-out infinite;
+}
+
+.welcome-pop-emblem img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.welcome-pop-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.welcome-pop-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--blue-deep);
+  margin-bottom: 2px;
+}
+
+.welcome-pop-eyebrow svg {
+  color: var(--orange);
+}
+
+.welcome-pop-copy h3 {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--navy);
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.welcome-pop-copy p {
+  font-size: 11.5px;
+  color: #64748b;
+  margin: 2px 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.welcome-pop-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  border: 1px solid rgba(15, 45, 92, 0.1);
+  background: #f8fafc;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.welcome-pop-close:hover {
+  background: #eef4ff;
+  color: var(--navy);
+}
+
+.welcome-pop-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3.5px;
+  background: rgba(15, 45, 92, 0.08);
+}
+
+.welcome-pop-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--blue), var(--orange));
+  animation: welcomeDrain 5s linear forwards;
+}

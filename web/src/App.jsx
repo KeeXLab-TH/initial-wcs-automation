@@ -12,6 +12,7 @@ import HomePage from './components/HomePage.jsx';
 import AdminConsoleModal from './components/AdminConsoleModal.jsx';
 import OnboardingTourModal from './components/OnboardingTourModal.jsx';
 import UserGuideModal from './components/UserGuideModal.jsx';
+import WelcomePopup from './components/WelcomePopup.jsx';
 import SpotlightWalkthrough, {
   shouldAutoShowWeeklySpotlight,
   markWeeklySpotlightShown,
@@ -24,6 +25,8 @@ import {
   isProfileExpired,
   purgeUserAccount,
   fetchAllProjects,
+  heartbeatUserPresence,
+  setUserOffline,
 } from './firebase.js';
 import {
   DEFAULT_BUILTIN_PROJECT,
@@ -57,6 +60,7 @@ export default function App() {
   const [guideModalOpen, setGuideModalOpen] = useState(false);
   const [tourModalOpen, setTourModalOpen] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [activeProject, setActiveProject] = useState(null);
   const [projectsRefreshKey, setProjectsRefreshKey] = useState(0);
   const [gatewayRouteTarget, setGatewayRouteTarget] = useState({ plcId: null, subTab: 'list' });
@@ -190,10 +194,22 @@ export default function App() {
   }, [authUser, userProfile]);
 
   const handleLogout = async () => {
+    const uid = authUser?.uid;
     setAdminModalOpen(false);
     setPlcModalOpen(false);
+    setGuideModalOpen(false);
+    setSpotlightOpen(false);
+    setWelcomeOpen(false);
     setActiveProject(null);
     routeRestoredRef.current = false;
+    try {
+      sessionStorage.removeItem('initial_wcs_welcomed_uid');
+    } catch {
+      // ignore
+    }
+    if (uid) {
+      await setUserOffline(uid);
+    }
     navigateTo({ page: 'login' }, { replace: true });
     try {
       await signOut(auth);
@@ -343,13 +359,62 @@ export default function App() {
   const [plcModalOpen, setPlcModalOpen] = useState(false);
   const [plcConfig, setPlcConfig] = useState(() => loadPlcConfig());
 
+  // Accurate real-time Online / Offline presence heartbeat (20s interval + instant offline on tab hide/close)
+  useEffect(() => {
+    if (!authUser?.uid) return;
+    const uid = authUser.uid;
+    const sendBeat = () => {
+      if (document.visibilityState === 'visible') {
+        heartbeatUserPresence(uid, window.location.pathname || '/home');
+      }
+    };
+    sendBeat();
+    const id = setInterval(sendBeat, 20000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        heartbeatUserPresence(uid, window.location.pathname || '/home');
+      } else {
+        setUserOffline(uid);
+      }
+    };
+    const onUnload = () => {
+      setUserOffline(uid);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onUnload);
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onUnload);
+      window.removeEventListener('beforeunload', onUnload);
+    };
+  }, [authUser?.uid, activeProject?.id, plcModalOpen, adminModalOpen, guideModalOpen]);
+
+  // Show gorgeous 5-second Welcome Popup once per login session!
+  useEffect(() => {
+    if (!authReady || !authUser || !userProfile) return;
+    const canAdmin = (userProfile?.role || 'student') === 'admin';
+    const approved = canAdmin || (userProfile?.status || 'pending') === 'active';
+    if (!approved) return;
+    try {
+      const key = 'initial_wcs_welcomed_uid';
+      if (sessionStorage.getItem(key) !== authUser.uid) {
+        sessionStorage.setItem(key, authUser.uid);
+        setWelcomeOpen(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, [authReady, authUser, userProfile]);
+
   // Auto-launch Interactive Spotlight Walkthrough once per week on first visit (Home & 3D Simulator)
   useEffect(() => {
     if (!authReady || !authUser) return;
     const canAdmin = (userProfile?.role || 'student') === 'admin';
     const approved = canAdmin || (userProfile?.status || 'pending') === 'active';
     if (!approved) return;
-    if (plcModalOpen || adminModalOpen || guideModalOpen || tourModalOpen || spotlightOpen) return;
+    if (plcModalOpen || adminModalOpen || guideModalOpen || tourModalOpen || spotlightOpen || welcomeOpen) return;
 
     const mode = activeProject ? 'sim' : 'home';
     if (!shouldAutoShowWeeklySpotlight(mode)) return;
@@ -369,6 +434,7 @@ export default function App() {
     guideModalOpen,
     tourModalOpen,
     spotlightOpen,
+    welcomeOpen,
   ]);
 
   // Live 2-way sync of Web PLC Fleet -> local Initial_Gateways.exe + Real-time Auto-Reconnect Heartbeat
@@ -972,6 +1038,13 @@ export default function App() {
           onClose={() => setSpotlightOpen(false)}
         />
 
+        <WelcomePopup
+          open={welcomeOpen}
+          userProfile={userProfile}
+          authUser={authUser}
+          onClose={() => setWelcomeOpen(false)}
+        />
+
         <PlcConfigModal
           open={plcModalOpen}
           onClose={closeGatewaysPage}
@@ -1067,6 +1140,13 @@ export default function App() {
           setDockOpen(true);
           setActiveTab(tab);
         }}
+      />
+
+      <WelcomePopup
+        open={welcomeOpen}
+        userProfile={userProfile}
+        authUser={authUser}
+        onClose={() => setWelcomeOpen(false)}
       />
 
       {/* Full-Screen Admin Console (Firebase Users & Projects) */}
