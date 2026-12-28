@@ -28,21 +28,13 @@ export default function WelcomePopup({ open, userProfile, authUser, onClose }) {
       : 'Student';
 
   return (
-    <div className="welcome-pop-wrap" role="status" aria-live="polite">
-      <div className="welcome-pop-card">
-        <div className="welcome-pop-emblem">
-          <img src="/logo.png" alt="Initial WCS Automation" />
-        </div>
-
-        <div className="welcome-pop-copy">
-          <div className="welcome-pop-eyebrow">
-            <Sparkles size={12} />
-            <span>Initial WCS Automation · {roleLabel}</span>
-          </div>
-          <h3>ยินดีต้อนรับ, {displayName}!</h3>
-          {username && <p className="mono">{username}</p>}
-        </div>
-
+    <div
+      className="welcome-pop-backdrop"
+      role="status"
+      aria-live="polite"
+      onClick={onClose}
+    >
+      <div className="welcome-pop-card" onClick={(e) => e.stopPropagation()}>
         <button
           type="button"
           className="welcome-pop-close"
@@ -50,8 +42,24 @@ export default function WelcomePopup({ open, userProfile, authUser, onClose }) {
           title="ปิด"
           aria-label="ปิดข้อความต้อนรับ"
         >
-          <X size={14} />
+          <X size={15} />
         </button>
+
+        <div className="welcome-pop-orbit">
+          <span className="welcome-ring r1" />
+          <span className="welcome-ring r2" />
+          <div className="welcome-pop-emblem">
+            <img src="/logo.png" alt="Initial WCS Automation" />
+          </div>
+        </div>
+
+        <div className="welcome-pop-eyebrow">
+          <Sparkles size={13} />
+          <span>Initial WCS Automation · {roleLabel}</span>
+        </div>
+
+        <h3 className="welcome-pop-title">ยินดีต้อนรับ, {displayName}!</h3>
+        {username && <p className="welcome-pop-sub mono">{username}</p>}
 
         {/* Smooth 5-second auto-dismiss progress bar */}
         <div className="welcome-pop-progress">
