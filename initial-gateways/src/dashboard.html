@@ -35,6 +35,17 @@
     button, input, select { font-family: var(--font); }
     input { user-select: text; }
 
+    /* Sleek Custom Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(15, 45, 92, 0.16); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(27, 143, 245, 0.4); }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
     /* Top Brand Gradient Accent Line */
     body::before {
       content: '';
@@ -46,11 +57,11 @@
 
     /* ── Bright Luminous Light-Glass Sidebar ── */
     .sidebar {
-      width: 236px; flex-shrink: 0;
-      background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+      width: 226px; flex-shrink: 0;
+      background: linear-gradient(180deg, #ffffff 0%, #f7faff 100%);
       border-right: 1px solid var(--border);
       display: flex; flex-direction: column;
-      padding: 18px 14px 14px;
+      padding: 16px 12px 12px;
       box-shadow: 4px 0 24px rgba(15, 45, 92, 0.035);
     }
 
@@ -162,17 +173,24 @@
     .fleet-pill.online .fleet-dot { background: #22c55e; box-shadow: 0 0 8px rgba(34,197,94,0.7); }
     .fleet-pill.partial .fleet-dot { background: #fb9020; }
 
-    .workspace { flex: 1; padding: 14px 18px 12px; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: hidden; }
-    .view { display: none; flex-direction: column; gap: 12px; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
-    .view.active { display: flex; }
+    .workspace { flex: 1; padding: 16px 20px 14px; display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: hidden; }
+    .view { display: none; flex-direction: column; gap: 14px; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+    .view.active { display: flex; animation: fadeSlideIn 0.18s ease-out; }
 
-    /* Vibrant KPI Cards */
+    /* Vibrant KPI Cards (Interactive Click-to-Jump) */
     .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; flex-shrink: 0; }
     .kpi {
-      background: var(--card); border: 1px solid rgba(255, 255, 255, 0.95);
-      border-radius: 16px; padding: 14px 15px;
-      box-shadow: 0 6px 20px rgba(15, 45, 92, 0.055), 0 0 0 1px rgba(15, 45, 92, 0.05);
+      background: var(--card); border: 1px solid rgba(255, 255, 255, 0.96);
+      border-radius: 16px; padding: 14px 16px;
+      box-shadow: 0 6px 20px rgba(15, 45, 92, 0.048), 0 0 0 1px rgba(15, 45, 92, 0.055);
       display: flex; align-items: center; gap: 12px;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+    .kpi.clickable { cursor: pointer; }
+    .kpi.clickable:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(27, 143, 245, 0.13), 0 0 0 1px rgba(27, 143, 245, 0.22);
+    }
     }
     .kpi-ico {
       width: 42px; height: 42px; border-radius: 13px; flex-shrink: 0;
@@ -566,7 +584,7 @@
       </div>
 
       <nav class="nav">
-        <div class="nav-label">เมนูหลัก</div>
+        <div class="nav-label">ระบบหลัก</div>
         <button class="nav-item active" onclick="switchTab('overview', this)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
           ภาพรวม Gateway
@@ -581,6 +599,7 @@
           SoftPLC
           <span class="nav-badge" style="background:#ffedd5;color:#c2410c;">DEMO</span>
         </button>
+        <div class="nav-label" style="margin-top:8px;">เครื่องมือและคู่มือ</div>
         <button class="nav-item" onclick="switchTab('io', this)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
           ทดสอบ &amp; Force I/O
@@ -644,7 +663,7 @@
                 <div class="kpi-sub ok">Native Rust Engine</div>
               </div>
             </div>
-            <div class="kpi">
+            <div class="kpi clickable" onclick="switchTab('devices', document.querySelectorAll('.nav-item')[1])" title="คลิกเพื่อจัดการอุปกรณ์ PLC">
               <div class="kpi-ico c-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg></div>
               <div class="kpi-body">
                 <div class="kpi-label">PLC ออนไลน์</div>
@@ -652,7 +671,7 @@
                 <div class="kpi-sub">Active Sockets: <span id="conns">0</span></div>
               </div>
             </div>
-            <div class="kpi">
+            <div class="kpi clickable" onclick="switchTab('softplc', document.querySelectorAll('.nav-item')[2])" title="คลิกเพื่อเปิดหน้า SoftPLC">
               <div class="kpi-ico c-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
               <div class="kpi-body">
                 <div class="kpi-label">SoftPLC (FX5U)</div>
@@ -660,7 +679,7 @@
                 <div class="kpi-sub orange" id="kpiSoftPlcAddr">127.0.0.10:5010</div>
               </div>
             </div>
-            <div class="kpi">
+            <div class="kpi clickable" onclick="switchTab('logs', document.querySelectorAll('.nav-item')[4])" title="คลิกเพื่อดูบันทึก SLMP สด">
               <div class="kpi-ico c-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
               <div class="kpi-body">
                 <div class="kpi-label">แพ็กเก็ต SLMP</div>
@@ -898,7 +917,10 @@
           <div class="card" style="flex-shrink: 0;">
             <div class="card-hd">
               <div class="card-title">สั่งงาน Output ชุดฝึก Conveyor Station (Quick Force Y0–Y3)</div>
-              <span class="card-tag" id="ioTargetLabel">192.168.3.10:5010</span>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="card-tag" id="ioTargetLabel">192.168.3.10:5010</span>
+                <button class="btn btn-danger btn-sm" onclick="allOutputsOff()">All OFF (หยุดทั้งหมด)</button>
+              </div>
             </div>
             <div class="io-grid">
               <button class="io-btn" id="btn-Y0" onclick="toggleY('Y0')">
@@ -927,7 +949,12 @@
           <div class="card" style="flex-shrink: 0;">
             <div class="card-hd">
               <div class="card-title">Force ค่าอุปกรณ์ใดก็ได้ (X / Y / M / D / T / C)</div>
-              <span class="card-tag">Direct Protocol Write</span>
+              <div class="splc-presets" style="margin:0;">
+                <button class="splc-preset" onclick="quickPickForce('Y0',1)">Y0=1</button>
+                <button class="splc-preset" onclick="quickPickForce('Y3',1)">Y3=1</button>
+                <button class="splc-preset" onclick="quickPickForce('M0',1)">M0=1</button>
+                <button class="splc-preset" onclick="quickPickForce('D200',2600)">D200=2600</button>
+              </div>
             </div>
             <div class="form-row">
               <div class="field"><label>Address (เช่น Y0, M10, D200)</label><input id="forceAddr" value="Y0" /></div>
@@ -944,7 +971,11 @@
           <div class="card log-card">
             <div class="card-hd">
               <div class="card-title">บันทึกการรับ-ส่งข้อมูลทั้งหมด (Live Gateway Log)</div>
-              <span class="card-tag">แสดงล่าสุด 40 รายการ</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <button class="splc-preset" id="logFltAll" onclick="setLogFilter('all')" style="background:#1b8ff5;color:#fff;border-color:transparent;">ทั้งหมด</button>
+                <button class="splc-preset" id="logFltOk" onclick="setLogFilter('ok')">สำเร็จ</button>
+                <button class="splc-preset" id="logFltErr" onclick="setLogFilter('err')">ผิดพลาด</button>
+              </div>
             </div>
             <div class="log-list" id="logListFull"></div>
           </div>
@@ -1130,7 +1161,7 @@
 
       <footer class="footbar">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span>Initial Gateways <strong id="footVer">v1.2.0</strong> · Multi-PLC + FX5U SoftPLC</span>
+          <span>Initial Gateways <strong id="footVer">v1.3.0</strong> · Multi-PLC + FX5U SoftPLC</span>
           <button class="upd-foot-btn" id="btnCheckUpd" onclick="checkForUpdates(true)">เช็คอัปเดต</button>
         </div>
         <span>พัฒนาโดย ธนภูมิ แดงประดับ · Initial WCS Automation</span>
@@ -1466,18 +1497,71 @@
         if (d.fleetVersion && d.fleetVersion !== lastFleetVersion) pullFleetFromServer(true);
 
         const logs = d.logs || [];
+        window._lastLogs = logs;
         document.getElementById('logCount').textContent = logs.length;
-        const html = logs.length
-          ? logs.map(l => `
+        const fmtRows = (arr) => arr.length
+          ? arr.map(l => `
               <div class="log-row ${l.ok ? '' : 'err'}">
                 <div><span class="log-ts">[${l.ts}]</span>${l.msg}</div>
                 <span class="log-ms">${l.ms != null ? l.ms + ' ms' : (l.ok ? 'OK' : 'ERR')}</span>
               </div>
             `).join('')
-          : '<div class="log-row"><div>รอการเชื่อมต่อจากเว็บ Initial WCS Automation...</div><span class="log-ms">IDLE</span></div>';
-        document.getElementById('logListOverview').innerHTML = html;
-        document.getElementById('logListFull').innerHTML = html;
+          : '<div class="log-row"><div>ไม่มีรายการในหมวดนี้</div><span class="log-ms">IDLE</span></div>';
+        document.getElementById('logListOverview').innerHTML = fmtRows(logs);
+        renderFilteredLogs();
       } catch {}
+    }
+
+    let logFilterMode = 'all';
+    function setLogFilter(mode) {
+      logFilterMode = mode;
+      ['All', 'Ok', 'Err'].forEach(k => {
+        const el = document.getElementById('logFlt' + k);
+        if (!el) return;
+        const active = k.toLowerCase() === mode;
+        el.style.background = active ? '#1b8ff5' : '';
+        el.style.color = active ? '#ffffff' : '';
+        el.style.borderColor = active ? 'transparent' : '';
+      });
+      renderFilteredLogs();
+    }
+    function renderFilteredLogs() {
+      const logs = window._lastLogs || [];
+      const filtered = logFilterMode === 'ok' ? logs.filter(l => l.ok) : logFilterMode === 'err' ? logs.filter(l => !l.ok) : logs;
+      const el = document.getElementById('logListFull');
+      if (!el) return;
+      el.innerHTML = filtered.length
+        ? filtered.map(l => `
+            <div class="log-row ${l.ok ? '' : 'err'}">
+              <div><span class="log-ts">[${l.ts}]</span>${l.msg}</div>
+              <span class="log-ms">${l.ms != null ? l.ms + ' ms' : (l.ok ? 'OK' : 'ERR')}</span>
+            </div>
+          `).join('')
+        : '<div class="log-row"><div>ไม่มีรายการในหมวดที่เลือก</div><span class="log-ms">EMPTY</span></div>';
+    }
+    function quickPickForce(addr, val) {
+      document.getElementById('forceAddr').value = addr;
+      document.getElementById('forceVal').value = val;
+      forceWrite();
+    }
+    async function allOutputsOff() {
+      const p = getSelectedIoPlc();
+      if (!p) return;
+      for (const addr of ['Y0', 'Y1', 'Y2', 'Y3']) {
+        yState[addr] = 0;
+        const btn = document.getElementById('btn-' + addr);
+        const st = document.getElementById('st-' + addr);
+        if (btn) btn.classList.remove('on');
+        if (st) st.textContent = 'OFF';
+        try {
+          await fetch('/api/plc/write', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ip: p.ip, port: Number(p.port), address: addr, value: 0 }),
+          });
+        } catch {}
+      }
+      showToast('ioToast', true, `สั่งปิด Output Y0–Y3 ทั้งหมดบน ${p.name} แล้ว`);
+      refreshStatus();
     }
 
     async function loadNics() {

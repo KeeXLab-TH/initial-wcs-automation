@@ -1125,8 +1125,8 @@ fn run_native_window() {
 
     let mut wb = WindowBuilder::new()
         .with_title("Initial Gateways — Industrial PLC Runtime")
-        .with_inner_size(LogicalSize::new(1040.0, 680.0))
-        .with_min_inner_size(LogicalSize::new(900.0, 600.0))
+        .with_inner_size(LogicalSize::new(1160.0, 740.0))
+        .with_min_inner_size(LogicalSize::new(960.0, 640.0))
         .with_resizable(true);
 
     if let Ok(icon) = Icon::from_resource(1, None) {
