@@ -8121,76 +8121,93 @@ textarea {
 }
 
 @media (max-width: 768px) {
-  /* ── 1. 3D Simulator Topbar: Ultra-clean single-row touch layout ── */
+  /* ── 1. 3D Simulator Topbar: Ultra-clean single-row touch layout (overrides .topbar-v2 !important) ── */
   .topbar.topbar-v2 {
-    top: 8px;
-    left: 8px;
-    right: 8px;
-    height: 52px;
-    padding: 0 8px;
-    gap: 6px;
-    border-radius: 15px;
+    top: 8px !important;
+    left: 8px !important;
+    right: 8px !important;
+    height: 50px !important;
+    padding: 0 8px !important;
+    gap: 6px !important;
+    border-radius: 14px !important;
+    justify-content: space-between !important;
   }
 
   .topbar.topbar-v2 .topbar-left {
-    gap: 6px;
+    gap: 6px !important;
     min-width: 0;
+    flex-shrink: 0;
   }
 
   .topbar.topbar-v2 .logo-box {
-    width: 32px;
-    height: 32px;
-    padding: 2px;
-    border-radius: 9px;
+    width: 30px !important;
+    height: 30px !important;
+    padding: 2px !important;
+    border-radius: 8px !important;
   }
 
   .topbar.topbar-v2 .topbar-brand-copy,
   .topbar.topbar-v2 .file-chip-v2,
   .topbar.topbar-v2 .plc-launch-badge,
-  .topbar.topbar-v2 .plc-sync-btn span:not(.plc-sync-ms),
-  .topbar.topbar-v2 .plc-launch-btn span {
-    display: none;
+  .topbar.topbar-v2 .plc-sync-btn,
+  .topbar.topbar-v2 .plc-launch-btn span,
+  .topbar.topbar-v2 .top-btn.danger-ghost span,
+  .topbar.topbar-v2 .top-btn.danger-active span {
+    display: none !important;
   }
 
   .topbar.topbar-v2 .topbar-right {
-    gap: 5px;
+    gap: 5px !important;
     flex-shrink: 0;
   }
 
   .topbar.topbar-v2 .top-btn {
-    height: 34px;
-    padding: 0 9px;
-    font-size: 12px;
-    border-radius: 10px;
-    gap: 4px;
+    height: 34px !important;
+    padding: 0 10px !important;
+    font-size: 12px !important;
+    border-radius: 10px !important;
+    gap: 5px !important;
   }
 
   .topbar.topbar-v2 .top-home-btn,
   .topbar.topbar-v2 .top-icon-btn,
-  .topbar.topbar-v2 .plc-launch-btn {
-    width: 34px;
-    padding: 0;
-    justify-content: center;
+  .topbar.topbar-v2 .plc-launch-btn,
+  .topbar.topbar-v2 .top-btn.danger-ghost,
+  .topbar.topbar-v2 .top-btn.danger-active {
+    width: 34px !important;
+    padding: 0 !important;
+    justify-content: center !important;
   }
 
-  .topbar.topbar-v2 .plc-sync-btn {
-    padding: 0 8px;
-  }
-
-  /* ── 2. Left Tool Dock: Compact rail so 3D canvas stays unobstructed ── */
+  /* ── 2. Tool Dock -> Slim Horizontal Strip right below Topbar (NEVER collides with Bottom Sheet or Camera Bar!) ── */
   .tool-dock {
-    left: 8px;
-    top: 68px;
-    transform: none;
-    padding: 4px;
-    gap: 3px;
-    border-radius: 13px;
+    position: fixed !important;
+    top: 64px !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translateX(-50%) !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    max-width: calc(100vw - 16px) !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    padding: 4px 5px !important;
+    gap: 3px !important;
+    border-radius: 13px !important;
+    z-index: 24 !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tool-dock::-webkit-scrollbar {
+    display: none;
   }
 
   .tool-dock .dock-btn {
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
+    width: 32px !important;
+    height: 32px !important;
+    flex-shrink: 0 !important;
+    border-radius: 9px !important;
   }
 
   .tool-dock .dock-btn svg {
@@ -8199,20 +8216,25 @@ textarea {
   }
 
   .tool-dock .dock-sep {
-    margin: 2px 4px;
+    width: 1px !important;
+    height: 18px !important;
+    margin: 0 3px !important;
+    flex-shrink: 0 !important;
   }
 
   /* ── 3. Bottom Camera Bar: Horizontal touch-scroll pill strip ── */
   .view-bar {
-    bottom: 10px;
-    left: 50%;
-    transform: translateX(-50%);
-    max-width: calc(100vw - 16px);
-    overflow-x: auto;
+    bottom: 10px !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    max-width: calc(100vw - 16px) !important;
+    overflow-x: auto !important;
     scrollbar-width: none;
-    padding: 4px;
-    gap: 2px;
-    border-radius: 14px;
+    padding: 4px 5px !important;
+    gap: 2px !important;
+    border-radius: 999px !important;
+    z-index: 25 !important;
     -webkit-overflow-scrolling: touch;
   }
 
@@ -8221,21 +8243,24 @@ textarea {
   }
 
   .view-bar .view-btn {
-    padding: 6px 10px;
-    font-size: 11.5px;
-    flex-shrink: 0;
-    white-space: nowrap;
+    padding: 6px 10px !important;
+    font-size: 11.5px !important;
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
   }
 
   .mag-empty-banner,
   .estop-banner {
-    bottom: 58px;
-    max-width: calc(100vw - 24px);
-    font-size: 12px;
-    padding: 8px 12px;
+    bottom: 58px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    max-width: calc(100vw - 24px) !important;
+    font-size: 12px !important;
+    padding: 8px 12px !important;
+    z-index: 26 !important;
   }
 
-  /* ── 4. 3D Inspector Drawer -> Mobile Bottom Sheet ── */
+  /* ── 4. 3D Inspector Drawer -> Clean Mobile Bottom Sheet (always above Camera Bar, never touches Topbar/Tools) ── */
   .inspector {
     top: auto !important;
     left: 8px !important;
@@ -8243,56 +8268,84 @@ textarea {
     bottom: 8px !important;
     width: auto !important;
     max-width: none !important;
-    height: 58dvh;
-    max-height: 62dvh;
+    height: 56dvh !important;
+    max-height: calc(100dvh - 118px) !important;
     border-radius: 20px !important;
-    z-index: 48;
-    box-shadow: 0 -8px 34px rgba(15, 45, 92, 0.22);
+    z-index: 50 !important;
+    box-shadow: 0 -10px 36px rgba(15, 45, 92, 0.24) !important;
   }
 
   .inspector-head {
-    padding: 12px 14px 8px;
+    padding: 12px 14px 8px !important;
   }
 
   .inspector-tabs {
-    margin: 0 12px 8px;
+    margin: 0 12px 8px !important;
   }
 
   .inspector-body {
-    padding: 0 12px 16px;
+    padding: 0 12px 16px !important;
     -webkit-overflow-scrolling: touch;
   }
 
-  /* ── 5. Home Project Hub: Clean Mobile Stack ── */
+  /* ── 5. Home Project Hub: Zero-collision Mobile Navbar & Cards ── */
   .home-v2-nav {
-    height: auto;
-    min-height: 56px;
-    padding: 8px 12px;
-    gap: 8px;
+    height: auto !important;
+    min-height: 54px;
+    padding: 8px 12px !important;
+    gap: 8px !important;
+  }
+
+  .home-v2-brand {
+    min-width: 0;
+    gap: 8px !important;
+  }
+
+  .home-v2-logo {
+    width: 32px !important;
+    height: 32px !important;
+    flex-shrink: 0;
   }
 
   .home-v2-brand-title {
-    font-size: 14px;
+    font-size: 13.5px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .home-v2-brand-sub,
   .home-v2-user-info,
-  .home-v2-divider {
+  .home-v2-divider,
+  .home-v2-actions .home-v2-btn.ghost {
     display: none !important;
   }
 
   .home-v2-actions {
-    gap: 6px;
+    gap: 6px !important;
+    flex-shrink: 0;
   }
 
   .home-v2-actions .home-v2-btn {
-    height: 34px;
-    padding: 0 10px;
-    font-size: 12px;
+    width: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+    justify-content: center !important;
   }
 
-  .home-v2-actions .home-v2-btn.ghost {
-    display: none;
+  .home-v2-actions .home-v2-btn span {
+    display: none !important;
+  }
+
+  .home-v2-icon-btn {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  .home-v2-avatar {
+    width: 32px !important;
+    height: 32px !important;
+    font-size: 12px !important;
   }
 
   .home-v2-main {
@@ -8300,10 +8353,10 @@ textarea {
   }
 
   .home-v2-head {
-    flex-direction: column;
+    flex-direction: column !important;
     align-items: stretch !important;
-    gap: 10px;
-    margin-bottom: 16px;
+    gap: 10px !important;
+    margin-bottom: 16px !important;
   }
 
   .home-v2-head-right {
@@ -8319,15 +8372,15 @@ textarea {
 
   .home-v2-grid {
     grid-template-columns: 1fr !important;
-    gap: 14px;
+    gap: 14px !important;
   }
 
   .home-v2-footer {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    gap: 8px;
-    padding: 14px 12px;
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+    gap: 8px !important;
+    padding: 14px 12px !important;
   }
 
   /* ── 6. Initial Gateways Modal: True Full-Screen Mobile App ── */
@@ -8347,7 +8400,7 @@ textarea {
   .plc-hdr-slim {
     flex-wrap: wrap !important;
     height: auto !important;
-    min-height: 54px;
+    min-height: 52px;
     padding: 10px 12px !important;
     gap: 8px !important;
   }
@@ -8358,16 +8411,21 @@ textarea {
   }
 
   .plc-modal-brand p,
-  .plc-dl-gw-btn {
+  .plc-dl-gw-btn,
+  .plc-brand-inline .brand-orange-pill {
     display: none !important;
   }
 
   .plc-modal-brand h2 {
-    font-size: 15px !important;
+    font-size: 14.5px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .plc-modal-actions {
     gap: 5px !important;
+    flex-shrink: 0;
   }
 
   .plc-hdr-btn {
@@ -8377,7 +8435,7 @@ textarea {
   }
 
   .plc-hdr-btn:not(.primary) span {
-    display: none;
+    display: none !important;
   }
 
   .plc-mode-switch {
@@ -8392,7 +8450,7 @@ textarea {
   }
 
   .gw-hub-stage {
-    padding: 14px 12px 24px !important;
+    padding: 12px 12px 24px !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch;
   }
@@ -8425,9 +8483,15 @@ textarea {
   }
 
   .plc-io-row {
+    display: flex !important;
     flex-wrap: wrap !important;
+    align-items: center !important;
     gap: 6px !important;
     padding: 10px !important;
+  }
+
+  .plc-io-row > * {
+    min-width: 0;
   }
 
   .testio-bit-grid,
@@ -8482,18 +8546,6 @@ textarea {
 }
 
 @media (max-width: 480px) {
-  .topbar.topbar-v2 .top-btn.danger-ghost span,
-  .topbar.topbar-v2 .top-btn.danger-active span {
-    display: none;
-  }
-
-  .topbar.topbar-v2 .top-btn.danger-ghost,
-  .topbar.topbar-v2 .top-btn.danger-active {
-    width: 34px;
-    padding: 0;
-    justify-content: center;
-  }
-
   .testio-bit-grid,
   .testio-word-grid {
     grid-template-columns: repeat(2, 1fr) !important;
