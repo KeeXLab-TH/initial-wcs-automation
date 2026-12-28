@@ -125,37 +125,30 @@ pub fn push_heartbeat(
     info: &MachineInfo,
     online: bool,
     softplc_running: bool,
-    plc_count: usize,
-    uptime_sec: u64,
+    _plc_count: usize,
+    _uptime_sec: u64,
 ) {
+    // Always UPSERT 1 single compact document per PC (~240 bytes total — zero log bloat!)
     let url = format!("{}/{}", FIRESTORE_DEVICES_URL, info.machine_id);
     let now_ms = now_epoch_ms();
     let payload = format!(
         "{{\"fields\":{{\
-            \"machineId\":{{\"stringValue\":\"{}\"}},\
             \"hostname\":{{\"stringValue\":\"{}\"}},\
             \"osUser\":{{\"stringValue\":\"{}\"}},\
             \"ip\":{{\"stringValue\":\"{}\"}},\
             \"mac\":{{\"stringValue\":\"{}\"}},\
-            \"adapter\":{{\"stringValue\":\"{}\"}},\
             \"appVersion\":{{\"stringValue\":\"{}\"}},\
             \"online\":{{\"booleanValue\":{}}},\
             \"softPlcRunning\":{{\"booleanValue\":{}}},\
-            \"plcCount\":{{\"integerValue\":\"{}\"}},\
-            \"uptimeSec\":{{\"integerValue\":\"{}\"}},\
             \"lastSeenMs\":{{\"integerValue\":\"{}\"}}\
         }}}}",
-        json_esc(&info.machine_id),
         json_esc(&info.hostname),
         json_esc(&info.os_user),
         json_esc(&info.ip),
         json_esc(&info.mac),
-        json_esc(&info.adapter),
         json_esc(&info.app_version),
         online,
         softplc_running,
-        plc_count,
-        uptime_sec,
         now_ms
     );
 
@@ -182,7 +175,7 @@ where
         let (sp_on, plc_cnt, up) = get_metrics();
         push_heartbeat(&info, true, sp_on, plc_cnt, up);
         loop {
-            thread::sleep(Duration::from_secs(20));
+            thread::sleep(Duration::from_secs(25));
             let (sp_on, plc_cnt, up) = get_metrics();
             push_heartbeat(&info, true, sp_on, plc_cnt, up);
         }
