@@ -343,9 +343,46 @@
       display: flex; align-items: center; justify-content: space-between;
       padding: 8px 11px; border-radius: 10px; background: #f8fbff; border: 1px solid var(--border); font-size: 12px;
     }
-    .splc-env-pill { font-size: 10.5px; font-weight: 800; padding: 2px 9px; border-radius: 999px; }
+    .splc-env-pill { font-size: 10.5px; font-weight: 800; padding: 2px 9px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
     .splc-env-pill.ok { background: #dcfce7; color: #15803d; }
     .splc-env-pill.warn { background: #ffedd5; color: #c2410c; }
+    .splc-hub-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-items: start; }
+    .splc-model-card {
+      background: #ffffff; border: 1px solid rgba(27, 143, 245, 0.16); border-radius: 16px;
+      padding: 16px; cursor: pointer; text-align: left; transition: all 0.16s;
+      box-shadow: 0 6px 20px rgba(15, 45, 92, 0.055);
+      display: flex; flex-direction: column; gap: 10px;
+      position: relative; overflow: hidden;
+    }
+    .splc-model-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, #dc2626, #fb9020);
+    }
+    .splc-model-card:hover { border-color: var(--blue); transform: translateY(-2px); box-shadow: 0 10px 26px rgba(27, 143, 245, 0.14); }
+    .splc-model-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .splc-model-name { font-size: 14.5px; font-weight: 800; color: var(--navy); }
+    .splc-model-sub { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+    .splc-model-specs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .splc-model-chip { font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 7px; background: #f1f5f9; color: #334155; font-variant-numeric: tabular-nums; }
+    .splc-model-cta {
+      margin-top: 2px; padding: 8px 12px; border-radius: 10px;
+      background: linear-gradient(135deg, #1b8ff5, #0e72d8); color: #ffffff;
+      font-size: 12px; font-weight: 800; text-align: center;
+    }
+    .splc-soon-card {
+      border: 1.5px dashed #cbd5e1; border-radius: 16px; padding: 18px 16px;
+      background: rgba(255, 255, 255, 0.55); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; gap: 6px;
+      min-height: 174px; color: #94a3b8;
+    }
+    .splc-soon-card strong { font-size: 12.5px; color: #64748b; }
+    .splc-soon-card span { font-size: 11px; line-height: 1.45; }
+    .splc-back-btn {
+      padding: 5px 11px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(255,255,255,0.16); color: #ffffff; font-size: 11.5px; font-weight: 800;
+      cursor: pointer; white-space: nowrap;
+    }
+    .splc-back-btn:hover { background: rgba(255,255,255,0.28); }
     .splc-io-strip { display: grid; grid-template-columns: 1fr 1fr 225px; gap: 12px; align-items: stretch; }
     .splc-bit-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
     .splc-bit {
@@ -405,8 +442,8 @@
         </button>
         <button class="nav-item" onclick="switchTab('softplc', this)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-          SoftPLC (FX5U)
-          <span class="nav-badge" id="softPlcBadge" style="background:#dcfce7;color:#15803d;">ON</span>
+          SoftPLC
+          <span class="nav-badge" style="background:#ffedd5;color:#c2410c;">DEMO</span>
         </button>
         <button class="nav-item" onclick="switchTab('io', this)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
@@ -536,10 +573,47 @@
           </div>
         </div>
 
-        <!-- TAB 3: BUILT-IN VIRTUAL FX5U SOFTPLC -->
+        <!-- TAB 3: BUILT-IN SOFTPLC (Picker Hub -> Selected Model Workspace) -->
         <div class="view" id="tab-softplc">
+          <!-- Sub-view A: Compact SoftPLC Model Selector (leaves clean room for future PLC brands!) -->
+          <div id="spPickerView" style="display:flex; flex-direction:column; gap:14px;">
+            <div class="card">
+              <div class="card-hd" style="margin-bottom:4px;">
+                <div class="card-title">เลือกรุ่น SoftPLC ที่ต้องการใช้งาน</div>
+                <span class="card-tag">DEMO · พร้อมใช้งาน 1 รุ่น</span>
+              </div>
+              <div style="font-size:12px; color:var(--muted);">คลิกเลือกเครื่อง PLC จำลองด้านล่างเพื่อตั้งค่า Virtual IP, เปิด-ปิด CPU และมอนิเตอร์ I/O สด</div>
+            </div>
+
+            <div class="splc-hub-grid">
+              <button class="splc-model-card" onclick="openSoftPlcModel('fx5u')">
+                <div class="splc-model-top">
+                  <div class="brand-ico" style="background:#fee2e2;color:#b91c1c;">MI</div>
+                  <span class="st-pill on" id="spCardStatus">ON · SLMP</span>
+                </div>
+                <div>
+                  <div class="splc-model-name">Mitsubishi FX5U</div>
+                  <div class="splc-model-sub">Virtual FX5U CPU · SLMP 3E Binary</div>
+                </div>
+                <div class="splc-model-specs">
+                  <span class="splc-model-chip" id="spCardAddr">127.0.0.10:5010</span>
+                  <span class="splc-model-chip">10ms Scan</span>
+                </div>
+                <div class="splc-model-cta">เปิดใช้งาน SoftPLC →</div>
+              </button>
+
+              <div class="splc-soon-card">
+                <strong>รุ่นอื่นในอนาคต (Coming Soon)</strong>
+                <span>รองรับการเพิ่ม SoftPLC รุ่นใหม่<br/>Siemens S7 · Allen-Bradley · OMRON · CODESYS</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-view B: Mitsubishi FX5U SoftPLC Workspace -->
+          <div id="spDetailView" style="display:none; flex-direction:column; gap:14px; flex:1; min-height:0;">
           <div class="splc-rack-banner">
             <div class="splc-rack-left">
+              <button class="splc-back-btn" onclick="closeSoftPlcModel()">← ทุกรุ่น</button>
               <div class="splc-led-strip">
                 <span class="splc-led-item"><span class="splc-led green"></span>PWR</span>
                 <span class="splc-led-item"><span class="splc-led green" id="spLedRun"></span>RUN</span>
@@ -631,6 +705,7 @@
                 </div>
               </div>
             </div>
+          </div>
           </div>
         </div>
 
@@ -726,7 +801,7 @@
     const TAB_META = {
       overview: ['ภาพรวมระบบ (Multi-PLC Gateway)', 'ซิงก์รายการ PLC อัตโนมัติกับเว็บ initial-wcs.vercel.app · รองรับ 6 แบรนด์มาตรฐาน'],
       devices: ['จัดการอุปกรณ์ PLC (Multi-PLC Fleet)', 'เพิ่ม แก้ไข หรือลบ PLC ได้ทั้งบนเว็บและในแอปนี้ — ซิงก์กันอัตโนมัติ'],
-      softplc: ['Initial SoftPLC (Virtual FX5U · SLMP 3E)', 'จำลอง FX5U ที่มี Virtual IP Address ในตัว — เชื่อมต่อกับเว็บ 3D และ GX Simulator3 ได้ทันที'],
+      softplc: ['Initial SoftPLC (DEMO)', 'เลือกรุ่น PLC จำลองที่ต้องการใช้งาน — รองรับการขยายเพิ่มรุ่นใหม่ในอนาคต'],
       io: ['ทดสอบ & Force I/O', 'เลือก PLC เป้าหมายเพื่อสั่งเปิด-ปิด Output และเขียนค่า Register ไปยังเครื่องจริง'],
       logs: ['บันทึก SLMP สด (Live Activity Log)', 'ติดตามแพ็กเก็ตการรับ-ส่งข้อมูลและเวลาตอบสนองแบบเรียลไทม์'],
     };
@@ -812,7 +887,27 @@
       document.getElementById('tab-' + id).classList.add('active');
       document.getElementById('viewTitle').textContent = TAB_META[id][0];
       document.getElementById('viewSub').textContent = TAB_META[id][1];
+      if (id === 'softplc') closeSoftPlcModel();
       renderFleet();
+    }
+
+    function openSoftPlcModel(modelId) {
+      document.getElementById('spPickerView').style.display = 'none';
+      document.getElementById('spDetailView').style.display = 'flex';
+      document.getElementById('viewTitle').textContent = 'SoftPLC · Mitsubishi FX5U (SLMP 3E)';
+      document.getElementById('viewSub').textContent = 'ตั้งค่า Virtual IP, ควบคุม CPU และมอนิเตอร์ I/O สดของ FX5U จำลอง';
+      refreshSoftPlc();
+    }
+
+    function closeSoftPlcModel() {
+      const pv = document.getElementById('spPickerView');
+      const dv = document.getElementById('spDetailView');
+      if (pv && dv) {
+        pv.style.display = 'flex';
+        dv.style.display = 'none';
+      }
+      document.getElementById('viewTitle').textContent = TAB_META.softplc[0];
+      document.getElementById('viewSub').textContent = TAB_META.softplc[1];
     }
 
     function goDevicesTab() { switchTab('devices', document.querySelectorAll('.nav-item')[1]); }
@@ -1083,8 +1178,13 @@
         document.getElementById('spLedSlmp').className = 'splc-led ' + (d.slmpRunning ? 'blue' : '');
         document.getElementById('spLedGx').className = 'splc-led ' + (d.env?.gxSim3Running ? 'orange' : '');
 
-        const b = document.getElementById('softPlcBadge');
-        b.textContent = d.slmpRunning ? 'ON' : 'OFF';
+        const cardAddr = document.getElementById('spCardAddr');
+        if (cardAddr) cardAddr.textContent = addr;
+        const cardSt = document.getElementById('spCardStatus');
+        if (cardSt) {
+          cardSt.textContent = d.slmpRunning ? 'ON · SLMP' : 'OFF';
+          cardSt.className = 'st-pill ' + (d.slmpRunning ? 'on' : 'off');
+        }
         const btnDemo = document.getElementById('spBtnDemo');
         btnDemo.textContent = spAutoDemo ? 'กำลังรัน (ปิด)' : 'เปิดโปรแกรม';
         btnDemo.className = 'btn btn-sm ' + (spAutoDemo ? 'btn-green' : 'btn-orange');
