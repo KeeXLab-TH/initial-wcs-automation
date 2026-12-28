@@ -435,18 +435,14 @@ try {{
       }}
     }}
     $outs = New-Object System.Collections.Generic.List[string]
-    $readErr = 0
-    for ($i = 0; $i -lt 8; $i++) {{
-      $vy = 0
-      $rcY = $plc.GetDevice(('Y' + $i), [ref]$vy)
-      if ($rcY -ne 0) {{ $readErr = $rcY; break }}
-      $outs.Add([string]$vy)
-    }}
-    if ($readErr -ne 0) {{
-      [Console]::Out.WriteLine(('ERR:GX Simulator3 ตัดการเชื่อมต่อ (0x{{0:X8}})' -f $readErr))
+    $vyPack = 0
+    $rcY = $plc.GetDevice('K2Y0', [ref]$vyPack)
+    if ($rcY -ne 0) {{
+      [Console]::Out.WriteLine(('ERR:GX Simulator3 ตัดการเชื่อมต่อ (0x{{0:X8}})' -f $rcY))
       [Console]::Out.Flush()
       break
     }}
+    $outs.Add([string]$vyPack)
     $vd200 = 0; $plc.GetDevice('D200', [ref]$vd200) | Out-Null
     $outs.Add([string]$vd200)
     $vd0 = 0; $plc.GetDevice('D0', [ref]$vd0) | Out-Null
@@ -535,11 +531,21 @@ try {{
                             xs.push(if s.get_bit(0x9C, i) { "1" } else { "0" }.to_string());
                         }
                         xs.push(s.get_word(0xA8, 100).to_string());
-                        let extras: Vec<String> = s
-                            .mx_pending_writes
-                            .drain(..)
-                            .map(|(a, v)| format!("{}={}", a, v))
-                            .collect();
+                        // Pulse-safe drain: emit at most 1 transition per device per tick
+                        // so rapid momentary press (1 -> 0) is guaranteed to hold for at least 1 GX Simulator3 scan!
+                        let mut batch_now: Vec<String> = Vec::new();
+                        let mut seen_devs: Vec<String> = Vec::new();
+                        let mut remaining: Vec<(String, i32)> = Vec::new();
+                        for (a, v) in s.mx_pending_writes.drain(..) {
+                            if seen_devs.contains(&a) {
+                                remaining.push((a, v));
+                            } else {
+                                seen_devs.push(a.clone());
+                                batch_now.push(format!("{}={}", a, v));
+                            }
+                        }
+                        s.mx_pending_writes = remaining;
+                        let extras = batch_now;
                         let specs = s.mx_watch_reads.clone();
                         let dnames: Vec<String> = specs
                             .iter()
@@ -575,13 +581,14 @@ try {{
                                 .split(',')
                                 .map(|v| v.trim().parse::<i32>().unwrap_or(0))
                                 .collect();
-                            if vals.len() >= 10 {
+                            if vals.len() >= 3 {
                                 if let Ok(mut s) = st_clone.lock() {
+                                    let y_pack = vals[0] as u16;
                                     for i in 0..8 {
-                                        s.set_bit(0x9D, i as u32, vals[i] != 0);
+                                        s.set_bit(0x9D, i as u32, ((y_pack >> i) & 1) != 0);
                                     }
-                                    s.set_word(0xA8, 200, vals[8] as i16);
-                                    s.set_word(0xA8, 0, vals[9] as i16);
+                                    s.set_word(0xA8, 200, vals[1] as i16);
+                                    s.set_word(0xA8, 0, vals[2] as i16);
                                     if !dyn_csv.is_empty() {
                                         let dvals: Vec<i32> = dyn_csv
                                             .split(',')
@@ -615,7 +622,25 @@ try {{
                         }
                     }
                 }
-                thread::sleep(Duration::from_millis(30));
+                // Fast low-latency sleep: wake up immediately if a new HMI/SCADA write arrives
+                // (or hold 14ms when a pulse separation is pending so GX Simulator3 catches the rising edge!)
+                let has_deferred = st_clone
+                    .lock()
+                    .map(|s| !s.mx_pending_writes.is_empty())
+                    .unwrap_or(false);
+                if has_deferred {
+                    thread::sleep(Duration::from_millis(14));
+                } else {
+                    for _ in 0..5 {
+                        thread::sleep(Duration::from_millis(2));
+                        if flag_clone.load(Ordering::Relaxed) { break; }
+                        let urgent = st_clone
+                            .lock()
+                            .map(|s| !s.mx_pending_writes.is_empty())
+                            .unwrap_or(false);
+                        if urgent { break; }
+                    }
+                }
             }
             let _ = child_stdin.write_all(b"QUIT\n");
             let _ = child_stdin.flush();
@@ -1022,9 +1047,9 @@ fn read_slmp_word(s: &SoftPlcState, code: u8, addr: u32) -> i16 {
 }
 
 fn write_slmp_bit(s: &mut SoftPlcState, dev_code: u8, addr: u32, v: bool) {
-    let prev = s.get_bit(dev_code, addr);
     s.set_bit(dev_code, addr, v);
-    if (dev_code != 0x9C || addr >= 8) && prev != v {
+    // Always forward explicit HMI/SCADA/Force writes to MX Bridge (never drop momentary 1->0 releases!)
+    if dev_code != 0x9C || addr >= 8 {
         if let Some(mx_name) = slmp_dev_to_mx_name(dev_code, addr) {
             s.queue_mx_write(mx_name, if v { 1 } else { 0 });
         }
@@ -1032,9 +1057,8 @@ fn write_slmp_bit(s: &mut SoftPlcState, dev_code: u8, addr: u32, v: bool) {
 }
 
 fn write_slmp_word(s: &mut SoftPlcState, dev_code: u8, addr: u32, w: i16) {
-    let prev = s.get_word(dev_code, addr);
     s.set_word(dev_code, addr, w);
-    if (dev_code != 0xA8 || addr != 100) && prev != w {
+    if dev_code != 0xA8 || addr != 100 {
         if let Some(mx_name) = slmp_dev_to_mx_name(dev_code, addr) {
             s.queue_mx_write(mx_name, w as i32);
         }
