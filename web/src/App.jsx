@@ -13,6 +13,7 @@ import AdminConsoleModal from './components/AdminConsoleModal.jsx';
 import OnboardingTourModal from './components/OnboardingTourModal.jsx';
 import UserGuideModal from './components/UserGuideModal.jsx';
 import WelcomePopup from './components/WelcomePopup.jsx';
+import DistanceSensorHud from './components/DistanceSensorHud.jsx';
 import SpotlightWalkthrough, {
   shouldAutoShowWeeklySpotlight,
   markWeeklySpotlightShown,
@@ -1117,6 +1118,9 @@ export default function App() {
         onOpenGuide={openGuidePage}
         onLogout={handleLogout}
       />
+
+      {/* Live Analog Distance Sensor (SOEG-RTD-Q20: Voltage & mm) HUD */}
+      {!wasmError && <DistanceSensorHud snapshot={snapshot} />}
 
       <UserGuideModal
         open={guideModalOpen}

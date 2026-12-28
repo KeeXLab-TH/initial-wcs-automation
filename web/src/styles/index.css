@@ -10196,3 +10196,225 @@ textarea {
   background: linear-gradient(90deg, var(--blue), var(--orange));
   animation: welcomeDrain 5s linear forwards;
 }
+
+
+/* ===== Live Analog Distance Sensor (SOEG-RTD-Q20) HUD Widget ===== */
+.dist-hud {
+  position: fixed;
+  top: 76px;
+  left: 78px;
+  z-index: 28;
+  width: 248px;
+  padding: 11px 13px 10px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(27, 143, 245, 0.18);
+  box-shadow: 0 10px 30px rgba(15, 45, 92, 0.09), 0 0 0 1px rgba(255, 255, 255, 0.85) inset;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', 'Noto Sans Thai', sans-serif);
+}
+.dist-hud.detecting {
+  border-color: rgba(251, 144, 32, 0.45);
+  box-shadow: 0 12px 32px rgba(251, 144, 32, 0.16), 0 0 0 1px rgba(255, 255, 255, 0.9) inset;
+}
+.dist-hud-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.dist-hud-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #0f2d5c;
+}
+.dist-hud-ico {
+  color: #1b8ff5;
+}
+.dist-hud-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.65);
+  flex-shrink: 0;
+}
+.dist-hud-dot.active {
+  background: #fb9020;
+  box-shadow: 0 0 10px rgba(251, 144, 32, 0.85);
+}
+.dist-hud-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #0e72d8;
+  border: 1px solid #dbeafe;
+  font-variant-numeric: tabular-nums;
+}
+.dist-hud-min {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1px solid rgba(15, 45, 92, 0.1);
+  background: rgba(248, 250, 252, 0.9);
+  color: #64748b;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.dist-hud-min:hover {
+  background: #eff6ff;
+  color: #0e72d8;
+}
+.dist-hud-metrics {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #f8fbff 0%, #f1f6fe 100%);
+  border: 1px solid rgba(27, 143, 245, 0.12);
+}
+.dist-metric {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.dist-metric-div {
+  width: 1px;
+  height: 30px;
+  background: rgba(15, 45, 92, 0.1);
+}
+.dist-metric-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+}
+.dist-metric-val {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.dist-metric-val.blue {
+  color: #1b8ff5;
+}
+.dist-metric-val.navy {
+  color: #0f2d5c;
+}
+.dist-metric-val small {
+  font-size: 11px;
+  font-weight: 700;
+  margin-left: 3px;
+  opacity: 0.78;
+}
+.dist-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.dist-bar-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+.dist-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1b8ff5 0%, #38bdf8 55%, #fb9020 100%);
+  transition: width 0.08s linear;
+}
+.dist-bar-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+.dist-hud-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+.dist-hud-foot strong {
+  color: #0f2d5c;
+}
+.dist-height-chip {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 10px;
+}
+.dist-height-chip.has-part {
+  background: #fff7ed;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
+}
+.dist-height-chip.has-part strong {
+  color: #c2410c;
+}
+
+/* Collapsed mini-pill */
+.dist-hud-pill {
+  position: fixed;
+  top: 76px;
+  left: 78px;
+  z-index: 28;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(27, 143, 245, 0.22);
+  box-shadow: 0 6px 20px rgba(15, 45, 92, 0.08);
+  color: #0f2d5c;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.dist-hud-pill-v {
+  color: #1b8ff5;
+}
+.dist-hud-sep {
+  opacity: 0.4;
+}
+
+@media (max-width: 768px) {
+  .dist-hud {
+    top: 120px;
+    left: 12px;
+    width: 215px;
+    padding: 9px 11px 8px;
+  }
+  .dist-hud-pill {
+    top: 120px;
+    left: 12px;
+  }
+  .dist-metric-val {
+    font-size: 15.5px;
+  }
+}
