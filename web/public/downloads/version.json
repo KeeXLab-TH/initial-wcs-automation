@@ -1,6 +1,6 @@
 {
-  "version": "1.3.1",
+  "version": "1.3.2",
   "releasedAt": "2026-12-29",
   "downloadUrl": "https://initial-wcs.vercel.app/downloads/Initial_Gateways.exe",
-  "notes": "แก้ไขระบบตรวจสอบอัปเดตอัตโนมัติ (Auto-Update Checker) ให้ทำงานแม่นยำ 100% พร้อมรองรับแจ้งเตือนและอัปเดตเวอร์ชันใหม่ในคลิกเดียว"
+  "notes": "นำป้าย ADMIN ออกจากแถบด้านซ้ายให้ดูสะอาดตาขึ้น (อัปเดตเวอร์ชัน 1.3.2)"
 }
