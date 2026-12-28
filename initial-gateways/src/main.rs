@@ -3,6 +3,8 @@
 // Serves a gorgeous built-in Desktop Dashboard at http://127.0.0.1:18800/ + full SLMP 3E Binary PLC API.
 #![windows_subsystem = "windows"]
 
+mod softplc;
+
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
@@ -408,7 +410,20 @@ fn write_http(stream: &mut TcpStream, status: &str, content_type: &str, body: &[
     }
 }
 
-fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats) {
+fn json_bool(body: &str, key: &str) -> Option<bool> {
+    let pat = format!("\"{}\"", key);
+    let idx = body.find(&pat)? + pat.len();
+    let rest = body[idx..].trim_start().strip_prefix(':')?.trim_start();
+    if rest.starts_with("true") {
+        Some(true)
+    } else if rest.starts_with("false") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats, splc: Arc<softplc::SoftPlcRuntime>) {
     let _ = stream.set_read_timeout(Some(Duration::from_millis(3000)));
     let mut raw: Vec<u8> = Vec::with_capacity(8192);
     let mut chunk = [0u8; 4096];
@@ -814,6 +829,107 @@ fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats) {
         } else {
             format!("{{\"ok\":false,\"msg\":\"{}\"}}", json_escape(&err_msg))
         }
+    } else if path == "/api/softplc/state" {
+        let s = splc.state.lock().unwrap();
+        let env = splc.env.lock().unwrap().clone();
+        let x_bits: Vec<String> = (0..8).map(|i| if s.get_bit(0x9C, i) { "1" } else { "0" }.to_string()).collect();
+        let y_bits: Vec<String> = (0..8).map(|i| if s.get_bit(0x9D, i) { "1" } else { "0" }.to_string()).collect();
+        format!(
+            "{{\"ok\":true,\"cpuRun\":{},\"autoDemoProg\":{},\"bindIp\":\"{}\",\"bindPort\":{},\"slmpRunning\":{},\"activeClients\":{},\"totalPackets\":{},\"scanCount\":{},\"x\":[{}],\"y\":[{}],\"d\":{{\"D0\":{},\"D100\":{},\"D200\":{}}},\"env\":{{\"gxWorks3\":{},\"gxSim3Running\":{},\"mxComponent\":{},\"mxProgId\":\"{}\"}}}}",
+            s.cpu_run,
+            s.auto_demo_prog,
+            json_escape(&s.bind_ip),
+            s.bind_port,
+            s.slmp_running,
+            s.active_clients,
+            s.total_packets,
+            s.scan_count,
+            x_bits.join(","),
+            y_bits.join(","),
+            s.get_word(0xA8, 0),
+            s.get_word(0xA8, 100),
+            s.get_word(0xA8, 200),
+            env.gx_works3,
+            env.gx_sim3_running,
+            env.mx_component,
+            json_escape(&env.mx_prog_id)
+        )
+    } else if path == "/api/softplc/start" {
+        let ip = json_str(body, "ip").unwrap_or_else(|| "127.0.0.10".to_string());
+        let port = json_i32(body, "port").unwrap_or(5010) as u16;
+        match splc.start_server(ip, port) {
+            Ok(msg) => {
+                if let Ok(mut st) = stats.lock() {
+                    st.push_log(true, format!("[SoftPLC] {}", msg), None);
+                }
+                format!("{{\"ok\":true,\"msg\":\"{}\"}}", json_escape(&msg))
+            }
+            Err(e) => {
+                if let Ok(mut st) = stats.lock() {
+                    st.push_log(false, format!("[SoftPLC] {}", e), None);
+                }
+                format!("{{\"ok\":false,\"msg\":\"{}\"}}", json_escape(&e))
+            }
+        }
+    } else if path == "/api/softplc/stop" {
+        splc.stop_server();
+        if let Ok(mut st) = stats.lock() {
+            st.push_log(true, "[SoftPLC] หยุด Virtual FX5U SLMP Server แล้ว".to_string(), None);
+        }
+        "{\"ok\":true,\"msg\":\"หยุด SoftPLC Server แล้ว\"}".to_string()
+    } else if path == "/api/softplc/cpu" {
+        let mut s = splc.state.lock().unwrap();
+        if let Some(r) = json_bool(body, "cpuRun") {
+            s.cpu_run = r;
+            if let Ok(mut st) = stats.lock() {
+                st.push_log(true, format!("[SoftPLC] CPU → {}", if r { "RUN" } else { "STOP" }), None);
+            }
+        }
+        if let Some(d) = json_bool(body, "autoDemoProg") {
+            s.auto_demo_prog = d;
+            if let Ok(mut st) = stats.lock() {
+                st.push_log(true, format!("[SoftPLC] โปรแกรม Conveyor อัตโนมัติ: {}", if d { "ON" } else { "OFF" }), None);
+            }
+        }
+        "{\"ok\":true}".to_string()
+    } else if path == "/api/softplc/write" {
+        let addr = json_str(body, "address").unwrap_or_default();
+        let val = json_i32(body, "value").unwrap_or(0);
+        if let Some((_, num, spec)) = parse_fx5u_addr(&addr) {
+            let mut s = splc.state.lock().unwrap();
+            if spec.is_bit {
+                s.set_bit(spec.code, num, val != 0);
+            } else {
+                s.set_word(spec.code, num, val as i16);
+            }
+            "{\"ok\":true}".to_string()
+        } else {
+            format!("{{\"ok\":false,\"msg\":\"Invalid address: {}\"}}", json_escape(&addr))
+        }
+    } else if path == "/api/softplc/rescan" {
+        let env = splc.rescan_env();
+        format!(
+            "{{\"ok\":true,\"gxWorks3\":{},\"gxSim3Running\":{},\"mxComponent\":{},\"mxProgId\":\"{}\"}}",
+            env.gx_works3, env.gx_sim3_running, env.mx_component, json_escape(&env.mx_prog_id)
+        )
+    } else if path == "/api/softplc/add-ip" {
+        let adapter = json_str(body, "adapter").unwrap_or_else(|| "Ethernet".to_string());
+        let ip = json_str(body, "ip").unwrap_or_else(|| "192.168.3.10".to_string());
+        let mask = json_str(body, "mask").unwrap_or_else(|| "255.255.255.0".to_string());
+        match softplc::add_virtual_lan_ip(&adapter, &ip, &mask) {
+            Ok(msg) => {
+                if let Ok(mut st) = stats.lock() {
+                    st.push_log(true, format!("[SoftPLC] {}", msg), None);
+                }
+                format!("{{\"ok\":true,\"msg\":\"{}\"}}", json_escape(&msg))
+            }
+            Err(e) => {
+                if let Ok(mut st) = stats.lock() {
+                    st.push_log(false, format!("[SoftPLC] {}", e), None);
+                }
+                format!("{{\"ok\":false,\"msg\":\"{}\"}}", json_escape(&e))
+            }
+        }
     } else {
         "{\"ok\":false,\"msg\":\"Not Found\"}".to_string()
     };
@@ -866,15 +982,19 @@ fn main() {
     if let Ok(listener) = TcpListener::bind("127.0.0.1:18800") {
         let pool: Pool = Arc::new(Mutex::new(HashMap::new()));
         let stats: Stats = Arc::new(Mutex::new(RuntimeStats::new()));
+        let splc = softplc::SoftPlcRuntime::new();
+        let _ = splc.start_server("127.0.0.10".to_string(), 5010);
+
         if let Ok(mut st) = stats.lock() {
-            st.push_log(true, "Initial Gateways v1.0 เริ่มทำงาน (Administrator · Port 18800)".to_string(), None);
+            st.push_log(true, "Initial Gateways v1.0 + SoftPLC FX5U เริ่มทำงาน (Port 18800 · SoftPLC 127.0.0.10:5010)".to_string(), None);
         }
 
         thread::spawn(move || {
             for incoming in listener.incoming().flatten() {
                 let p = Arc::clone(&pool);
                 let s = Arc::clone(&stats);
-                thread::spawn(move || handle_client(incoming, p, s));
+                let sp = Arc::clone(&splc);
+                thread::spawn(move || handle_client(incoming, p, s, sp));
             }
         });
     }

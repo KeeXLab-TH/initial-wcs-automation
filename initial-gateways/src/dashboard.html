@@ -505,6 +505,62 @@
       color: var(--muted);
       font-weight: 600;
     }
+
+    /* ── Industrial SoftPLC Rack Tab Styles ── */
+    .splc-rack-banner {
+      background: linear-gradient(135deg, #0d254d 0%, #14376d 100%);
+      color: #ffffff;
+      border-radius: 14px;
+      padding: 13px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      box-shadow: 0 6px 20px rgba(13, 37, 77, 0.18);
+    }
+    .splc-rack-left { display: flex; align-items: center; gap: 14px; }
+    .splc-led-strip {
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(0, 0, 0, 0.28); padding: 6px 12px; border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .splc-led-item { display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.04em; color: rgba(255,255,255,0.88); }
+    .splc-led { width: 8px; height: 8px; border-radius: 50%; background: #475569; }
+    .splc-led.green { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .splc-led.blue { background: #38bdf8; box-shadow: 0 0 8px #38bdf8; }
+    .splc-led.orange { background: #fb9020; box-shadow: 0 0 8px #fb9020; }
+    .splc-led.red { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+    .splc-addr-big { font-size: 14.5px; font-weight: 800; color: #7cc4ff; font-variant-numeric: tabular-nums; }
+    .splc-meta-sm { font-size: 11px; color: rgba(255,255,255,0.68); margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .splc-rack-actions { display: flex; align-items: center; gap: 7px; }
+    .btn-green { background: linear-gradient(135deg, #16a34a, #15803d); color: #fff; }
+    .btn-orange { background: linear-gradient(135deg, #fb9020, #ea580c); color: #fff; }
+    .splc-presets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .splc-preset {
+      padding: 3px 9px; border-radius: 999px; border: 1px solid #dbeafe; background: #eff6ff;
+      color: #1e40af; font-size: 10.5px; font-weight: 700; cursor: pointer;
+    }
+    .splc-preset:hover { background: #dbeafe; }
+    .splc-env-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 10px; border-radius: 9px; background: #f8fafc; border: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .splc-env-pill { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
+    .splc-env-pill.ok { background: #dcfce7; color: #15803d; }
+    .splc-env-pill.warn { background: #ffedd5; color: #c2410c; }
+    .splc-io-strip { display: grid; grid-template-columns: 1fr 1fr 220px; gap: 10px; align-items: stretch; }
+    .splc-bit-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+    .splc-bit {
+      padding: 7px 3px; border-radius: 8px; border: 1px solid var(--border); background: #f8fafc;
+      text-align: center; cursor: pointer; transition: all 0.12s;
+    }
+    .splc-bit:hover { border-color: var(--blue); }
+    .splc-bit.on-x { background: linear-gradient(135deg, #22c55e, #16a34a); border-color: #15803d; color: #fff; }
+    .splc-bit.on-y { background: linear-gradient(135deg, #1b8ff5, #1070cb); border-color: #0e6fd1; color: #fff; }
+    .splc-bit-a { font-size: 11px; font-weight: 800; }
+    .splc-bit-v { font-size: 9.5px; font-weight: 700; opacity: 0.8; }
   </style>
 </head>
 <body oncontextmenu="return false">
@@ -531,6 +587,11 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
           จัดการอุปกรณ์ PLC
           <span class="nav-badge" id="plcCountBadge">1</span>
+        </button>
+        <button class="nav-item" onclick="switchTab('softplc', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          SoftPLC (FX5U)
+          <span class="nav-badge" id="softPlcBadge" style="background:rgba(34,197,94,0.24);color:#86efac;">ON</span>
         </button>
         <button class="nav-item" onclick="switchTab('io', this)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
@@ -714,6 +775,104 @@
           </div>
         </div>
 
+        <!-- TAB 3: BUILT-IN VIRTUAL FX5U SOFTPLC -->
+        <div class="view" id="tab-softplc">
+          <div class="splc-rack-banner">
+            <div class="splc-rack-left">
+              <div class="splc-led-strip">
+                <span class="splc-led-item"><span class="splc-led green"></span>PWR</span>
+                <span class="splc-led-item"><span class="splc-led green" id="spLedRun"></span>RUN</span>
+                <span class="splc-led-item"><span class="splc-led blue" id="spLedSlmp"></span>SLMP</span>
+                <span class="splc-led-item"><span class="splc-led" id="spLedGx"></span>GX SIM3</span>
+              </div>
+              <div>
+                <div class="splc-addr-big" id="spBannerAddr">127.0.0.10:5010</div>
+                <div class="splc-meta-sm">Mitsubishi FX5U Virtual CPU · Clients: <span id="spClients">0</span> · Packets: <span id="spPkts">0</span></div>
+              </div>
+            </div>
+            <div class="splc-rack-actions">
+              <button class="btn btn-sm btn-green" onclick="softPlcCpu({cpuRun:true})">▶ RUN</button>
+              <button class="btn btn-sm btn-danger" onclick="softPlcCpu({cpuRun:false})">■ STOP</button>
+              <button class="btn btn-sm btn-primary" onclick="addSoftPlcToFleet()">+ เพิ่มเข้า Fleet &amp; ซิงก์เว็บ</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-hd">
+                <div class="card-title">ตั้งค่า Virtual IP Address ของ SoftPLC</div>
+                <span class="card-tag">SLMP 3E Binary</span>
+              </div>
+              <div class="splc-presets">
+                <button class="splc-preset" onclick="document.getElementById('spIp').value='127.0.0.10'">127.0.0.10 (Local ทันที)</button>
+                <button class="splc-preset" onclick="document.getElementById('spIp').value='192.168.3.10'">192.168.3.10 (FX5U LAN)</button>
+                <button class="splc-preset" onclick="document.getElementById('spIp').value='0.0.0.0'">0.0.0.0 (ทุกการ์ดแลน)</button>
+              </div>
+              <div class="form-row">
+                <div class="field"><label>Virtual IP</label><input id="spIp" value="127.0.0.10" /></div>
+                <div class="field" style="flex:0 0 76px;"><label>Port</label><input id="spPort" value="5010" /></div>
+                <button class="btn btn-primary" onclick="startSoftPlc()">เริ่ม / ใช้ IP นี้</button>
+                <button class="btn btn-danger" onclick="stopSoftPlc()">หยุด</button>
+              </div>
+              <div class="form-row" style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
+                <div class="field"><label>เพิ่ม Secondary Virtual IP บนการ์ดแลน Windows</label><input id="spNic" value="Ethernet" /></div>
+                <button class="btn btn-ghost" onclick="addSoftPlcLanIp()">+ เพิ่มบนการ์ดแลน</button>
+              </div>
+              <div class="toast" id="spToast"></div>
+            </div>
+
+            <div class="card" style="gap:7px;">
+              <div class="card-hd" style="margin-bottom:2px;">
+                <div class="card-title">GX Works3 / Simulator3 &amp; โปรแกรมในตัว</div>
+                <button class="btn btn-ghost btn-sm" onclick="rescanSoftPlcEnv()">สแกน</button>
+              </div>
+              <div class="splc-env-row">
+                <strong>Mitsubishi GX Works3 (GPPW3)</strong>
+                <span class="splc-env-pill" id="spEnvGx3">...</span>
+              </div>
+              <div class="splc-env-row">
+                <strong>GX Simulator3 Process</strong>
+                <span class="splc-env-pill" id="spEnvSim3">...</span>
+              </div>
+              <div class="splc-env-row">
+                <strong>MX Component COM</strong>
+                <span class="splc-env-pill" id="spEnvMx">...</span>
+              </div>
+              <div class="splc-env-row" style="background:#fff7ed; border-color:#fed7aa; margin-top:2px;">
+                <div>
+                  <strong style="color:#9a3412;">โปรแกรม Conveyor อัตโนมัติในตัว</strong>
+                  <div style="font-size:10.5px; color:#c2410c;">ทดสอบคู่กับเว็บ 3D (PROGRAMMER MODE) ได้ทันที</div>
+                </div>
+                <button class="btn btn-sm btn-orange" id="spBtnDemo" onclick="toggleSoftPlcDemo()">เปิดโปรแกรม</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="flex:1; min-height:0;">
+            <div class="card-hd" style="margin-bottom:8px;">
+              <div class="card-title">มอนิเตอร์ I/O สดของ SoftPLC (คลิก Bit เพื่อ Force ได้ทันที)</div>
+              <span class="card-tag">X0–X7 · Y0–Y7 · D100 / D200</span>
+            </div>
+            <div class="splc-io-strip">
+              <div>
+                <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:5px;">Input Sensors (X0–X7)</div>
+                <div class="splc-bit-grid" id="spGridX"></div>
+              </div>
+              <div>
+                <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:5px;">Output Coils (Y0–Y7)</div>
+                <div class="splc-bit-grid" id="spGridY"></div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                <div style="font-size:11px;font-weight:700;color:var(--muted);">Analog Data (0–4000)</div>
+                <div class="form-row">
+                  <div class="field"><label>D100 (Height)</label><input id="spD100" readonly style="height:30px;font-size:12px;" /></div>
+                  <div class="field"><label>D200 (Speed)</label><input id="spD200" value="2600" style="height:30px;font-size:12px;" onchange="softPlcWrite('D200', this.value)" /></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- TAB 4: FULL LIVE LOG -->
         <div class="view" id="tab-logs">
           <div class="card log-card">
@@ -746,6 +905,7 @@
     const TAB_META = {
       overview: ['ภาพรวมระบบ (Multi-PLC Gateway)', 'ซิงก์รายการ PLC อัตโนมัติกับเว็บ initial-wcs.vercel.app · รองรับ 6 แบรนด์มาตรฐาน'],
       devices: ['จัดการอุปกรณ์ PLC (Multi-PLC Fleet)', 'เพิ่ม แก้ไข หรือลบ PLC ได้ทั้งบนเว็บและในแอปนี้ — ซิงก์กันอัตโนมัติ'],
+      softplc: ['Initial SoftPLC (Virtual FX5U · SLMP 3E)', 'จำลอง FX5U ที่มี Virtual IP Address ในตัว — เชื่อมต่อกับเว็บ 3D และ GX Simulator3 ได้ทันที'],
       io: ['ทดสอบ & Force I/O', 'เลือก PLC เป้าหมายเพื่อสั่งเปิด-ปิด Output และเขียนค่า Register ไปยังเครื่องจริง'],
       logs: ['บันทึก SLMP สด (Live Activity Log)', 'ติดตามแพ็กเก็ตการรับ-ส่งข้อมูลและเวลาตอบสนองแบบเรียลไทม์'],
     };
@@ -1138,6 +1298,137 @@
       }
     }
 
+    let spAutoDemo = false;
+    let spBindIp = '127.0.0.10';
+    let spBindPort = 5010;
+
+    async function refreshSoftPlc() {
+      try {
+        const res = await fetch('/api/softplc/state');
+        const d = await res.json();
+        if (!d.ok) return;
+        spAutoDemo = !!d.autoDemoProg;
+        spBindIp = d.bindIp || '127.0.0.10';
+        spBindPort = d.bindPort || 5010;
+        const addr = `${spBindIp}:${spBindPort}`;
+        document.getElementById('spBannerAddr').textContent = addr;
+        document.getElementById('spClients').textContent = d.activeClients || 0;
+        document.getElementById('spPkts').textContent = (d.totalPackets || 0).toLocaleString();
+        document.getElementById('spLedRun').className = 'splc-led ' + (d.cpuRun ? 'green' : 'red');
+        document.getElementById('spLedSlmp').className = 'splc-led ' + (d.slmpRunning ? 'blue' : '');
+        document.getElementById('spLedGx').className = 'splc-led ' + (d.env?.gxSim3Running ? 'orange' : '');
+
+        const b = document.getElementById('softPlcBadge');
+        b.textContent = d.slmpRunning ? 'ON' : 'OFF';
+        b.style.background = d.slmpRunning ? 'rgba(34,197,94,0.24)' : 'rgba(148,163,184,0.22)';
+        b.style.color = d.slmpRunning ? '#86efac' : '#cbd5e1';
+
+        const btnDemo = document.getElementById('spBtnDemo');
+        btnDemo.textContent = spAutoDemo ? 'กำลังรัน (ปิด)' : 'เปิดโปรแกรม';
+        btnDemo.className = 'btn btn-sm ' + (spAutoDemo ? 'btn-green' : 'btn-orange');
+
+        const gx3 = document.getElementById('spEnvGx3');
+        gx3.textContent = d.env?.gxWorks3 ? 'ติดตั้งแล้ว ✅' : 'ไม่พบ';
+        gx3.className = 'splc-env-pill ' + (d.env?.gxWorks3 ? 'ok' : 'warn');
+        const sim3 = document.getElementById('spEnvSim3');
+        sim3.textContent = d.env?.gxSim3Running ? 'กำลังรัน ✅' : 'ยังไม่รัน';
+        sim3.className = 'splc-env-pill ' + (d.env?.gxSim3Running ? 'ok' : 'warn');
+        const mx = document.getElementById('spEnvMx');
+        mx.textContent = d.env?.mxComponent ? 'พร้อมใช้ ✅' : 'ยังไม่ติดตั้ง';
+        mx.className = 'splc-env-pill ' + (d.env?.mxComponent ? 'ok' : 'warn');
+
+        document.getElementById('spGridX').innerHTML = (d.x || []).map((v, i) => `
+          <div class="splc-bit ${v ? 'on-x' : ''}" onclick="softPlcWrite('X${i}', ${v ? 0 : 1})">
+            <div class="splc-bit-a">X${i}</div>
+            <div class="splc-bit-v">${v ? '1' : '0'}</div>
+          </div>
+        `).join('');
+        document.getElementById('spGridY').innerHTML = (d.y || []).map((v, i) => `
+          <div class="splc-bit ${v ? 'on-y' : ''}" onclick="softPlcWrite('Y${i}', ${v ? 0 : 1})">
+            <div class="splc-bit-a">Y${i}</div>
+            <div class="splc-bit-v">${v ? '1' : '0'}</div>
+          </div>
+        `).join('');
+        document.getElementById('spD100').value = d.d?.D100 ?? 0;
+      } catch {}
+    }
+
+    async function startSoftPlc() {
+      const ip = document.getElementById('spIp').value.trim();
+      const port = Number(document.getElementById('spPort').value) || 5010;
+      const res = await fetch('/api/softplc/start', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ ip, port }),
+      });
+      const d = await res.json();
+      showToast('spToast', !!d.ok, d.msg);
+      refreshSoftPlc();
+    }
+
+    async function stopSoftPlc() {
+      const res = await fetch('/api/softplc/stop', { method: 'POST' });
+      const d = await res.json();
+      showToast('spToast', true, d.msg);
+      refreshSoftPlc();
+    }
+
+    async function softPlcCpu(patch) {
+      await fetch('/api/softplc/cpu', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(patch),
+      });
+      refreshSoftPlc();
+    }
+
+    function toggleSoftPlcDemo() {
+      softPlcCpu({ autoDemoProg: !spAutoDemo });
+    }
+
+    async function softPlcWrite(address, value) {
+      await fetch('/api/softplc/write', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ address, value: Number(value) || 0 }),
+      });
+      refreshSoftPlc();
+    }
+
+    async function rescanSoftPlcEnv() {
+      await fetch('/api/softplc/rescan', { method: 'POST' });
+      refreshSoftPlc();
+    }
+
+    async function addSoftPlcLanIp() {
+      const adapter = document.getElementById('spNic').value.trim() || 'Ethernet';
+      const ip = document.getElementById('spIp').value.trim();
+      const res = await fetch('/api/softplc/add-ip', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ adapter, ip, mask: '255.255.255.0' }),
+      });
+      const d = await res.json();
+      showToast('spToast', !!d.ok, d.msg);
+    }
+
+    function addSoftPlcToFleet() {
+      const exists = fleet.some(p => p.ip === spBindIp && Number(p.port) === Number(spBindPort));
+      if (!exists) {
+        fleet.push(normalizePlc({
+          id: 'softplc_' + Date.now(),
+          name: 'SoftPLC · FX5U Virtual',
+          vendor: 'mitsubishi',
+          model: 'Mitsubishi FX5U (SoftPLC)',
+          ip: spBindIp === '0.0.0.0' ? '127.0.0.1' : spBindIp,
+          port: spBindPort,
+          protocol: 'slmp_3e_bin',
+        }));
+        saveFleet();
+        renderFleet();
+        testAllPlcs();
+        showToast('spToast', true, `เพิ่ม SoftPLC (${spBindIp}:${spBindPort}) เข้า Fleet และซิงก์ไปเว็บแล้ว!`);
+      } else {
+        showToast('spToast', true, `มี SoftPLC (${spBindIp}:${spBindPort}) อยู่ใน Fleet แล้ว`);
+      }
+    }
+
     async function shutdownApp() {
       try { await fetch('/api/shutdown', { method: 'POST' }); } catch {}
     }
@@ -1146,7 +1437,8 @@
     pullFleetFromServer(true);
     loadNics();
     refreshStatus();
-    setInterval(refreshStatus, 1000);
+    refreshSoftPlc();
+    setInterval(() => { refreshStatus(); refreshSoftPlc(); }, 900);
   </script>
 </body>
 </html>
