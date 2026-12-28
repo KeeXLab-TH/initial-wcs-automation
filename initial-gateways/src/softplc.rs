@@ -187,6 +187,25 @@ impl SoftPlcRuntime {
             }
         });
 
+        // 2-second lightweight GX Simulator3 process watcher (real-time online/offline detection)
+        let rt_watch = Arc::clone(&rt);
+        thread::spawn(move || loop {
+            thread::sleep(Duration::from_secs(2));
+            let running = is_gx_sim3_running();
+            if let Ok(mut e) = rt_watch.env.lock() {
+                e.gx_sim3_running = running;
+            }
+            if !running {
+                let mx_on = rt_watch.state.lock().map(|s| s.mx_bridge_active).unwrap_or(false);
+                if mx_on {
+                    rt_watch.stop_mx_bridge();
+                    if let Ok(mut s) = rt_watch.state.lock() {
+                        s.mx_last_msg = "GX Simulator3 ปิดการจำลองแล้ว (Offline)".to_string();
+                    }
+                }
+            }
+        });
+
         rt
     }
 
@@ -330,10 +349,17 @@ try {{
       }}
     }}
     $outs = New-Object System.Collections.Generic.List[string]
+    $readErr = 0
     for ($i = 0; $i -lt 8; $i++) {{
       $vy = 0
-      $plc.GetDevice(('Y' + $i), [ref]$vy) | Out-Null
+      $rcY = $plc.GetDevice(('Y' + $i), [ref]$vy)
+      if ($rcY -ne 0) {{ $readErr = $rcY; break }}
       $outs.Add([string]$vy)
+    }}
+    if ($readErr -ne 0) {{
+      [Console]::Out.WriteLine(('ERR:GX Simulator3 ตัดการเชื่อมต่อ (0x{{0:X8}})' -f $readErr))
+      [Console]::Out.Flush()
+      break
     }}
     $vd200 = 0; $plc.GetDevice('D200', [ref]$vd200) | Out-Null
     $outs.Add([string]$vd200)
@@ -595,6 +621,30 @@ fn handle_slmp_client(mut stream: TcpStream, state: SharedSoftPlc, stop_flag: Ar
     if let Ok(mut s) = state.lock() {
         s.active_clients = s.active_clients.saturating_sub(1);
     }
+}
+
+pub fn is_gx_sim3_running() -> bool {
+    if let Ok(out) = Command::new("tasklist")
+        .args(["/NH", "/FI", "IMAGENAME eq FSimRun3.exe"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+    {
+        let txt = String::from_utf8_lossy(&out.stdout);
+        if txt.to_ascii_lowercase().contains("fsimrun3.exe") {
+            return true;
+        }
+    }
+    if let Ok(out) = Command::new("tasklist")
+        .args(["/NH", "/FI", "IMAGENAME eq FSim3Dlg.exe"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+    {
+        let txt = String::from_utf8_lossy(&out.stdout);
+        if txt.to_ascii_lowercase().contains("fsim3dlg.exe") {
+            return true;
+        }
+    }
+    false
 }
 
 pub fn detect_melsoft_env() -> EnvDetect {
