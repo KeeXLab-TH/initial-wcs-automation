@@ -489,7 +489,7 @@
     .splc-bit-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
     .splc-bit {
       padding: 8px 3px; border-radius: 9px; border: 1px solid var(--border); background: #f8fbff;
-      text-align: center; cursor: pointer; transition: all 0.12s;
+      text-align: center; cursor: pointer; transition: background 0.05s, color 0.05s, border-color 0.05s;
     }
     .splc-bit:hover { border-color: var(--blue); }
     .splc-bit.on-x { background: linear-gradient(135deg, #22c55e, #16a34a); border-color: transparent; color: #fff; box-shadow: 0 3px 10px rgba(22,163,74,0.26); }
@@ -1551,22 +1551,46 @@
         mx.textContent = d.env?.mxComponent ? 'พร้อมใช้ ✅' : 'ยังไม่ติดตั้ง';
         mx.className = 'splc-env-pill ' + (d.env?.mxComponent ? 'ok' : 'warn');
 
-        document.getElementById('spGridX').innerHTML = (d.x || []).map((v, i) => `
-          <div class="splc-bit ${v ? 'on-x' : ''}" onclick="softPlcWrite('X${i}', ${v ? 0 : 1})">
-            <div class="splc-bit-a">X${i}</div>
-            <div class="splc-bit-v">${v ? '1' : '0'}</div>
-          </div>
-        `).join('');
-        document.getElementById('spGridY').innerHTML = (d.y || []).map((v, i) => `
-          <div class="splc-bit ${v ? 'on-y' : ''}" onclick="softPlcWrite('Y${i}', ${v ? 0 : 1})">
-            <div class="splc-bit-a">Y${i}</div>
-            <div class="splc-bit-v">${v ? '1' : '0'}</div>
-          </div>
-        `).join('');
+        if (!window._spBitsReady) {
+          document.getElementById('spGridX').innerHTML = Array.from({ length: 8 }, (_, i) => `
+            <div class="splc-bit" id="spBitX${i}" onclick="toggleSoftPlcBit('X', ${i})">
+              <div class="splc-bit-a">X${i}</div>
+              <div class="splc-bit-v" id="spValX${i}">0</div>
+            </div>
+          `).join('');
+          document.getElementById('spGridY').innerHTML = Array.from({ length: 8 }, (_, i) => `
+            <div class="splc-bit" id="spBitY${i}" onclick="toggleSoftPlcBit('Y', ${i})">
+              <div class="splc-bit-a">Y${i}</div>
+              <div class="splc-bit-v" id="spValY${i}">0</div>
+            </div>
+          `).join('');
+          window._spBitsReady = true;
+        }
+        window._spLastX = d.x || [0,0,0,0,0,0,0,0];
+        window._spLastY = d.y || [0,0,0,0,0,0,0,0];
+        for (let i = 0; i < 8; i++) {
+          const vx = !!window._spLastX[i];
+          const elX = document.getElementById('spBitX' + i);
+          const vElX = document.getElementById('spValX' + i);
+          if (elX) elX.classList.toggle('on-x', vx);
+          if (vElX) vElX.textContent = vx ? '1' : '0';
+
+          const vy = !!window._spLastY[i];
+          const elY = document.getElementById('spBitY' + i);
+          const vElY = document.getElementById('spValY' + i);
+          if (elY) elY.classList.toggle('on-y', vy);
+          if (vElY) vElY.textContent = vy ? '1' : '0';
+        }
         document.getElementById('spD100').value = d.d?.D100 ?? 0;
         const d200El = document.getElementById('spD200');
         if (d200El && document.activeElement !== d200El) d200El.value = d.d?.D200 ?? 0;
       } catch {}
+    }
+
+    function toggleSoftPlcBit(kind, idx) {
+      const arr = kind === 'X' ? (window._spLastX || []) : (window._spLastY || []);
+      const next = arr[idx] ? 0 : 1;
+      softPlcWrite(kind + idx, next);
     }
 
     async function toggleMxBridge() {
@@ -1664,8 +1688,14 @@
     pullFleetFromServer(true);
     loadNics();
     refreshStatus();
-    refreshSoftPlc();
-    setInterval(() => { refreshStatus(); refreshSoftPlc(); }, 900);
+    setInterval(refreshStatus, 900);
+
+    // High-speed 80ms (~12.5 Hz) real-time SoftPLC I/O monitor loop
+    (async function softPlcFastLoop() {
+      await refreshSoftPlc();
+      const onSoftPlc = document.getElementById('tab-softplc')?.classList.contains('active');
+      setTimeout(softPlcFastLoop, onSoftPlc ? 80 : 450);
+    })();
   </script>
 </body>
 </html>
