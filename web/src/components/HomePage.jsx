@@ -9,6 +9,7 @@ import {
   ArrowUpRight,
   ExternalLink,
   Download,
+  BookOpen,
 } from 'lucide-react';
 import { fetchAllProjects, formatRemainingTime } from '../firebase.js';
 
@@ -33,6 +34,7 @@ export default function HomePage({
   onOpenProject,
   onOpenAdmin,
   onOpenPlcModal,
+  onOpenGuide,
   onLogout,
   refreshKey = 0,
 }) {
@@ -104,6 +106,16 @@ export default function HomePage({
             <Download size={14} />
             <span className="hide-sm">Gateway .exe</span>
           </a>
+
+          <button
+            type="button"
+            className="home-v2-btn"
+            onClick={onOpenGuide}
+            title="คู่มือการใช้งานและทัวร์สอนใช้งาน"
+          >
+            <BookOpen size={14} />
+            <span>คู่มือ</span>
+          </button>
 
           <button type="button" className="home-v2-btn" onClick={onOpenPlcModal}>
             <Cpu size={14} />

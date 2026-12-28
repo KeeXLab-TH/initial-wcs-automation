@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   LogOut,
   Home,
+  BookOpen,
 } from 'lucide-react';
 
 export default function Header({
@@ -31,6 +32,7 @@ export default function Header({
   activeProject,
   onGoHome,
   onOpenAdmin,
+  onOpenGuide,
   onLogout,
 }) {
   const activePlcs = (plcConfig?.plcs || []).filter((p) => p.enabled);
@@ -180,6 +182,17 @@ export default function Header({
           >
             <Play size={14} />
             <span>เริ่มจำลอง</span>
+          </button>
+        )}
+
+        {onOpenGuide && (
+          <button
+            type="button"
+            className="top-btn top-icon-btn"
+            onClick={onOpenGuide}
+            title="คู่มือการใช้งาน & ทัวร์สอนใช้"
+          >
+            <BookOpen size={15} />
           </button>
         )}
 

@@ -10,6 +10,8 @@ import PlcConfigModal from './components/PlcConfigModal.jsx';
 import LoginPage from './components/LoginPage.jsx';
 import HomePage from './components/HomePage.jsx';
 import AdminConsoleModal from './components/AdminConsoleModal.jsx';
+import OnboardingTourModal, { ONBOARDING_STORAGE_KEY } from './components/OnboardingTourModal.jsx';
+import UserGuideModal from './components/UserGuideModal.jsx';
 import {
   auth,
   onAuthStateChanged,
@@ -48,6 +50,8 @@ export default function App() {
   const [userProfile, setUserProfile] = useState(null);
   const [authNotice, setAuthNotice] = useState('');
   const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [guideModalOpen, setGuideModalOpen] = useState(false);
+  const [tourModalOpen, setTourModalOpen] = useState(false);
   const [activeProject, setActiveProject] = useState(null);
   const [projectsRefreshKey, setProjectsRefreshKey] = useState(0);
   const [gatewayRouteTarget, setGatewayRouteTarget] = useState({ plcId: null, subTab: 'list' });
@@ -91,6 +95,18 @@ export default function App() {
       setPlcModalOpen(true);
       return;
     }
+    if (route.page === 'guide') {
+      if (route.fromProjectId) {
+        const proj = await resolveProjectById(route.fromProjectId);
+        setActiveProject(proj);
+      } else {
+        setActiveProject(null);
+      }
+      setPlcModalOpen(false);
+      setAdminModalOpen(false);
+      setGuideModalOpen(true);
+      return;
+    }
     if (route.page === 'admin') {
       if (canAdmin) {
         if (route.fromProjectId) {
@@ -112,6 +128,7 @@ export default function App() {
     setActiveProject(null);
     setPlcModalOpen(false);
     setAdminModalOpen(false);
+    setGuideModalOpen(false);
     navigateTo({ page: 'home' }, { replace: true });
   };
 
@@ -221,6 +238,7 @@ export default function App() {
 
   const openAdminPage = () => {
     setPlcModalOpen(false);
+    setGuideModalOpen(false);
     setAdminModalOpen(true);
     navigateTo({ page: 'admin', fromProjectId: activeProject?.id || null });
   };
@@ -228,6 +246,22 @@ export default function App() {
   const closeAdminPage = () => {
     setAdminModalOpen(false);
     setProjectsRefreshKey((k) => k + 1);
+    if (activeProject) {
+      navigateTo({ page: 'project', projectId: activeProject.id, tab: activeTab });
+    } else {
+      navigateTo({ page: 'home' });
+    }
+  };
+
+  const openGuidePage = () => {
+    setPlcModalOpen(false);
+    setAdminModalOpen(false);
+    setGuideModalOpen(true);
+    navigateTo({ page: 'guide', fromProjectId: activeProject?.id || null });
+  };
+
+  const closeGuidePage = () => {
+    setGuideModalOpen(false);
     if (activeProject) {
       navigateTo({ page: 'project', projectId: activeProject.id, tab: activeTab });
     } else {
@@ -263,6 +297,14 @@ export default function App() {
         navigateTo({ page: 'home' }, { replace: true });
       } else {
         applyRouteState(route, canAdmin);
+      }
+      // Show animated First-Time Onboarding Tour once on first visit!
+      try {
+        if (!localStorage.getItem(ONBOARDING_STORAGE_KEY) && route.page !== 'guide') {
+          setTimeout(() => setTourModalOpen(true), 450);
+        }
+      } catch {
+        // ignore
       }
     }
 
@@ -868,7 +910,20 @@ export default function App() {
           onOpenProject={openProjectPage}
           onOpenAdmin={openAdminPage}
           onOpenPlcModal={openGatewaysPage}
+          onOpenGuide={openGuidePage}
           onLogout={handleLogout}
+        />
+
+        <UserGuideModal
+          open={guideModalOpen}
+          onClose={closeGuidePage}
+          onReplayTour={() => setTourModalOpen(true)}
+        />
+
+        <OnboardingTourModal
+          open={tourModalOpen}
+          onClose={() => setTourModalOpen(false)}
+          onOpenFullGuide={openGuidePage}
         />
 
         <PlcConfigModal
@@ -940,7 +995,20 @@ export default function App() {
         activeProject={activeProject}
         onGoHome={goHomePage}
         onOpenAdmin={openAdminPage}
+        onOpenGuide={openGuidePage}
         onLogout={handleLogout}
+      />
+
+      <UserGuideModal
+        open={guideModalOpen}
+        onClose={closeGuidePage}
+        onReplayTour={() => setTourModalOpen(true)}
+      />
+
+      <OnboardingTourModal
+        open={tourModalOpen}
+        onClose={() => setTourModalOpen(false)}
+        onOpenFullGuide={openGuidePage}
       />
 
       {/* Full-Screen Admin Console (Firebase Users & Projects) */}

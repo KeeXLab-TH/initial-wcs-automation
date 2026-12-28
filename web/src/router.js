@@ -35,6 +35,9 @@ export function parseRoute(pathname = window.location.pathname, search = window.
   if (clean === '/admin') {
     return { page: 'admin', projectId: null, plcId: null, subTab: null, fromProjectId, tab: null };
   }
+  if (clean === '/guide') {
+    return { page: 'guide', projectId: null, plcId: null, subTab: null, fromProjectId, tab: null };
+  }
   if (clean === '/gateways') {
     return { page: 'gateways', projectId: null, plcId: null, subTab: 'list', fromProjectId, tab: null };
   }
@@ -55,7 +58,7 @@ export function parseRoute(pathname = window.location.pathname, search = window.
 
 export function buildPath({ page, projectId, plcId, subTab, fromProjectId, tab } = {}) {
   const qs = new URLSearchParams();
-  if (fromProjectId && (page === 'gateways' || page === 'admin')) {
+  if (fromProjectId && (page === 'gateways' || page === 'admin' || page === 'guide')) {
     qs.set('from', fromProjectId);
   }
   if (page === 'project' && tab && tab !== 'hmi') {
@@ -65,6 +68,7 @@ export function buildPath({ page, projectId, plcId, subTab, fromProjectId, tab }
 
   if (page === 'login') return '/login';
   if (page === 'admin') return `/admin${suffix}`;
+  if (page === 'guide') return `/guide${suffix}`;
   if (page === 'gateways') {
     if (plcId) {
       const enc = encodeURIComponent(plcId);
