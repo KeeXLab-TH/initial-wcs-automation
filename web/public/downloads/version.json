@@ -1,7 +1,7 @@
 {
-  "version": "1.4.0",
-  "fileName": "Initial Gateways v.1.4.0.exe",
+  "version": "1.5.0",
+  "fileName": "Initial Gateways v.1.5.0.exe",
   "releasedAt": "2026-12-29",
   "downloadUrl": "https://initial-wcs.vercel.app/downloads/Initial_Gateways.exe",
-  "notes": "เปลี่ยนชื่อไฟล์เป็น Initial Gateways v.1.4.0.exe (ไม่มี _) และอัปเกรดระบบอัปเดตให้ลบไฟล์เก่า-แทนที่ด้วยไฟล์เวอร์ชันใหม่ในโฟลเดอร์เดิมแล้วเปิดใช้งานทันที"
+  "notes": "เพิ่มระบบเก็บข้อมูลเครื่อง (Hostname / IP / MAC Address / สถานะออนไลน์สด) และหน้า Admin Console ในตัวแอป เชื่อมฐานข้อมูล Firebase เดียวกับเว็บ เข้าได้เฉพาะ Admin"
 }

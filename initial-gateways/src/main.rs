@@ -4,6 +4,7 @@
 #![windows_subsystem = "windows"]
 
 mod softplc;
+mod telemetry;
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
@@ -580,7 +581,13 @@ fn json_bool(body: &str, key: &str) -> Option<bool> {
     }
 }
 
-fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats, splc: Arc<softplc::SoftPlcRuntime>) {
+fn handle_client(
+    mut stream: TcpStream,
+    pool: Pool,
+    stats: Stats,
+    splc: Arc<softplc::SoftPlcRuntime>,
+    machine: Arc<telemetry::MachineInfo>,
+) {
     let _ = stream.set_read_timeout(Some(Duration::from_millis(3000)));
     let mut raw: Vec<u8> = Vec::with_capacity(8192);
     let mut chunk = [0u8; 4096];
@@ -669,11 +676,26 @@ fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats, splc: Arc<soft
     }
 
     let resp_json = if path == "/api/health" {
-        "{\"ok\":true,\"name\":\"Initial Gateways\",\"version\":\"1.0.0\"}".to_string()
+        format!(
+            "{{\"ok\":true,\"name\":\"Initial Gateways\",\"version\":\"{}\"}}",
+            json_escape(APP_VERSION)
+        )
+    } else if path == "/api/machine-info" {
+        format!(
+            "{{\"ok\":true,\"machineId\":\"{}\",\"hostname\":\"{}\",\"osUser\":\"{}\",\"ip\":\"{}\",\"mac\":\"{}\",\"adapter\":\"{}\",\"appVersion\":\"{}\"}}",
+            json_escape(&machine.machine_id),
+            json_escape(&machine.hostname),
+            json_escape(&machine.os_user),
+            json_escape(&machine.ip),
+            json_escape(&machine.mac),
+            json_escape(&machine.adapter),
+            json_escape(&machine.app_version)
+        )
     } else if path == "/api/shutdown" {
         write_http(&mut stream, "200 OK", "application/json; charset=utf-8", b"{\"ok\":true}");
-        thread::spawn(|| {
-            thread::sleep(Duration::from_millis(120));
+        let m_off = Arc::clone(&machine);
+        thread::spawn(move || {
+            telemetry::push_heartbeat(&m_off, false, false, 0, 0);
             std::process::exit(0);
         });
         return;
@@ -1169,7 +1191,7 @@ fn handle_client(mut stream: TcpStream, pool: Pool, stats: Stats, splc: Arc<soft
     write_http(&mut stream, "200 OK", "application/json; charset=utf-8", resp_json.as_bytes());
 }
 
-fn run_native_window() {
+fn run_native_window(machine: Arc<telemetry::MachineInfo>) {
     let event_loop = EventLoop::new();
 
     let mut wb = WindowBuilder::new()
@@ -1204,6 +1226,7 @@ fn run_native_window() {
             ..
         } = event
         {
+            telemetry::push_heartbeat(&machine, false, false, 0, 0);
             *control_flow = ControlFlow::Exit;
             std::process::exit(0);
         }
@@ -1211,6 +1234,8 @@ fn run_native_window() {
 }
 
 fn main() {
+    let machine = Arc::new(telemetry::collect_machine_info(APP_VERSION));
+
     if let Ok(listener) = TcpListener::bind("127.0.0.1:18800") {
         let pool: Pool = Arc::new(Mutex::new(HashMap::new()));
         let stats: Stats = Arc::new(Mutex::new(RuntimeStats::new()));
@@ -1218,19 +1243,41 @@ fn main() {
         let _ = splc.start_server("127.0.0.10".to_string(), 5010);
 
         if let Ok(mut st) = stats.lock() {
-            st.push_log(true, "Initial Gateways v1.0 + SoftPLC FX5U เริ่มทำงาน (Port 18800 · SoftPLC 127.0.0.10:5010)".to_string(), None);
+            st.push_log(
+                true,
+                format!(
+                    "Initial Gateways v.{} เริ่มทำงาน ({} · {} · MAC {})",
+                    APP_VERSION, machine.hostname, machine.ip, machine.mac
+                ),
+                None,
+            );
         }
 
+        // Start 20-second Firestore telemetry heartbeat (gateway_devices/{machineId})
+        let m_hb = Arc::clone(&machine);
+        let st_hb = Arc::clone(&stats);
+        let sp_hb = Arc::clone(&splc);
+        telemetry::spawn_heartbeat_thread(m_hb, move || {
+            let sp_on = sp_hb.state.lock().map(|s| s.slmp_running).unwrap_or(false);
+            let (plc_cnt, up) = st_hb
+                .lock()
+                .map(|st| (st.fleet_json.matches("\"ip\"").count().max(1), st.started.elapsed().as_secs()))
+                .unwrap_or((1, 0));
+            (sp_on, plc_cnt, up)
+        });
+
+        let m_srv = Arc::clone(&machine);
         thread::spawn(move || {
             for incoming in listener.incoming().flatten() {
                 let p = Arc::clone(&pool);
                 let s = Arc::clone(&stats);
                 let sp = Arc::clone(&splc);
-                thread::spawn(move || handle_client(incoming, p, s, sp));
+                let m = Arc::clone(&m_srv);
+                thread::spawn(move || handle_client(incoming, p, s, sp, m));
             }
         });
     }
 
     // Run native Windows Desktop Application window on main thread
-    run_native_window();
+    run_native_window(machine);
 }

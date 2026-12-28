@@ -567,6 +567,36 @@
       padding: 11px 13px; border-radius: 12px; background: #fff7ed; border: 1px solid #fed7aa;
       font-size: 12px; line-height: 1.6; color: #9a3412; font-weight: 600;
     }
+
+    /* Admin Device Console */
+    .adm-lock-wrap {
+      flex: 1; display: flex; align-items: center; justify-content: center; padding: 12px;
+    }
+    .adm-lock-card {
+      width: min(410px, 100%); background: #ffffff; border-radius: 18px; padding: 24px 26px;
+      border: 1px solid rgba(27, 143, 245, 0.16);
+      box-shadow: 0 18px 46px rgba(15, 45, 92, 0.09);
+      display: flex; flex-direction: column; gap: 13px;
+    }
+    .adm-lock-hd { display: flex; align-items: center; gap: 12px; }
+    .adm-lock-hd img { width: 42px; height: 42px; border-radius: 12px; box-shadow: 0 4px 12px rgba(27,143,245,0.2); }
+    .adm-table-wrap { flex: 1; min-height: 0; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; background: #ffffff; }
+    .adm-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .adm-table th {
+      position: sticky; top: 0; z-index: 2; text-align: left; padding: 9px 11px;
+      background: #f8fbff; color: var(--muted); font-size: 11px; font-weight: 800;
+      border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    .adm-table td { padding: 9px 11px; border-bottom: 1px solid #f1f5f9; color: var(--navy); font-weight: 600; vertical-align: middle; }
+    .adm-table tr:hover td { background: #f8fbff; }
+    .adm-chip {
+      display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 7px;
+      font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; cursor: pointer;
+      background: #eff6ff; color: var(--blue-deep); border: 1px solid #dbeafe;
+    }
+    .adm-chip:hover { background: #dbeafe; }
+    .adm-chip.mac { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
+    .adm-chip.me { background: #fff7ed; color: #c2410c; border-color: #fed7aa; cursor: default; font-size: 10px; }
   </style>
 </head>
 <body oncontextmenu="return false">
@@ -612,6 +642,11 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
           คู่มือการใช้งาน
           <span class="nav-badge" style="background:#dbeafe;color:#1d4ed8;">GUIDE</span>
+        </button>
+        <button class="nav-item" id="navConsoleBtn" onclick="switchTab('console', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Admin Console
+          <span class="nav-badge" id="admNavBadge" style="background:#ede9fe;color:#6d28d9;">LOCK</span>
         </button>
       </nav>
 
@@ -1156,11 +1191,110 @@
             </div>
           </div>
         </div>
+        <!-- TAB 7: ADMIN-ONLY DEVICE CONSOLE (Linked to Firebase initial-wcs-automation) -->
+        <div class="view" id="tab-console">
+          <!-- Locked State: Admin Login Gate -->
+          <div class="adm-lock-wrap" id="consoleLockView">
+            <div class="adm-lock-card">
+              <div class="adm-lock-hd">
+                <img src="/app-icon.png" alt="Admin Console" />
+                <div>
+                  <div style="font-size:15.5px;font-weight:800;color:var(--navy);">Admin Device Console</div>
+                  <div style="font-size:11.5px;color:var(--muted);font-weight:600;">เข้าสู่ระบบด้วยบัญชี Admin จากเว็บ Initial WCS Automation</div>
+                </div>
+              </div>
+              <div class="field">
+                <label>Username หรือ อีเมลผู้ดูแลระบบ</label>
+                <input id="admUserIn" placeholder="admin หรือ email@domain.com" onkeydown="if(event.key==='Enter') adminConsoleLogin()" />
+              </div>
+              <div class="field">
+                <label>รหัสผ่าน (Password)</label>
+                <input id="admPassIn" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter') adminConsoleLogin()" />
+              </div>
+              <div class="toast" id="admLoginToast" style="margin-top:0;"></div>
+              <button class="btn btn-primary" id="admLoginBtn" onclick="adminConsoleLogin()" style="width:100%;height:38px;">เข้าสู่ระบบ Admin Console →</button>
+              <div style="font-size:11px;color:var(--muted);text-align:center;">
+                ข้อมูลเครื่องนี้ (<strong id="admSelfPreview">...</strong>) ซิงก์ขึ้นระบบอัตโนมัติทุก 20 วินาที
+              </div>
+            </div>
+          </div>
+
+          <!-- Unlocked State: Live Multi-PC Telemetry Console -->
+          <div id="consoleLiveView" style="display:none; flex-direction:column; gap:12px; flex:1; min-height:0;">
+            <div class="kpi-grid">
+              <div class="kpi">
+                <div class="kpi-ico c-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
+                <div class="kpi-body">
+                  <div class="kpi-label">เครื่องทั้งหมด</div>
+                  <div class="kpi-val" id="admKpiTotal">0</div>
+                  <div class="kpi-sub">Firebase Firestore</div>
+                </div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-ico c-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
+                <div class="kpi-body">
+                  <div class="kpi-label">ออนไลน์ตอนนี้</div>
+                  <div class="kpi-val" id="admKpiOnline">0</div>
+                  <div class="kpi-sub ok">อัปเดตสดทุก 5 วินาที</div>
+                </div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-ico c-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg></div>
+                <div class="kpi-body">
+                  <div class="kpi-label">ออฟไลน์</div>
+                  <div class="kpi-val" id="admKpiOffline">0</div>
+                  <div class="kpi-sub orange">ปิดโปรแกรม / ขาดสัญญาณ</div>
+                </div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-ico c-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+                <div class="kpi-body">
+                  <div class="kpi-label">ผู้ดูแลระบบ</div>
+                  <div class="kpi-val" id="admNameVal" style="font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Admin</div>
+                  <div class="kpi-sub" id="admEmailSub">—</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="flex:1; min-height:0; padding:13px 15px;">
+              <div class="card-hd" style="margin-bottom:9px; flex-wrap:wrap;">
+                <div class="card-title">รายชื่อเครื่องคอมพิวเตอร์ที่ใช้งาน Initial Gateways</div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <input id="admSearch" class="mini-in" style="width:185px;height:29px;" placeholder="ค้นหาชื่อเครื่อง / IP / MAC..." oninput="renderAdminDevices()" />
+                  <button class="splc-preset" id="admFltAll" onclick="setAdmFilter('all')" style="background:#1b8ff5;color:#fff;border-color:transparent;">ทั้งหมด</button>
+                  <button class="splc-preset" id="admFltOn" onclick="setAdmFilter('online')">ออนไลน์</button>
+                  <button class="splc-preset" id="admFltOff" onclick="setAdmFilter('offline')">ออฟไลน์</button>
+                  <button class="btn btn-ghost btn-sm" onclick="fetchAdminDevices()">รีเฟรช</button>
+                  <button class="btn btn-danger btn-sm" onclick="adminConsoleLogout()">ออกจากระบบ</button>
+                </div>
+              </div>
+              <div class="adm-table-wrap">
+                <table class="adm-table">
+                  <thead>
+                    <tr>
+                      <th>สถานะ</th>
+                      <th>ชื่อเครื่อง (Hostname)</th>
+                      <th>IP Address</th>
+                      <th>MAC Address</th>
+                      <th>เวอร์ชัน / SoftPLC</th>
+                      <th>เห็นล่าสุด</th>
+                      <th style="text-align:right;">จัดการ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admDeviceTbody">
+                    <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">กำลังโหลดข้อมูลเครื่องจาก Firebase...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="toast" id="admToast" style="margin-top:8px;"></div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <footer class="footbar">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span>Initial Gateways <strong id="footVer">v.1.4.0</strong> · Multi-PLC + FX5U SoftPLC</span>
+          <span>Initial Gateways <strong id="footVer">v.1.5.0</strong> · Multi-PLC + FX5U SoftPLC</span>
           <button class="upd-foot-btn" id="btnCheckUpd" onclick="checkForUpdates(true)">เช็คอัปเดต</button>
         </div>
         <span>พัฒนาโดย ธนภูมิ แดงประดับ · Initial WCS Automation</span>
@@ -1206,6 +1340,7 @@
       io: ['ทดสอบ & Force I/O', 'เลือก PLC เป้าหมายเพื่อสั่งเปิด-ปิด Output และเขียนค่า Register ไปยังเครื่องจริง'],
       logs: ['บันทึก SLMP สด (Live Activity Log)', 'ติดตามแพ็กเก็ตการรับ-ส่งข้อมูลและเวลาตอบสนองแบบเรียลไทม์'],
       guide: ['คู่มือการใช้งาน Initial Gateways & SoftPLC', 'ขั้นตอนการตั้งค่า SoftPLC ในตัว, GX Works3 + MX Component, ต่อ PLC จริง และตาราง I/O มาตรฐาน'],
+      console: ['Admin Device Console', 'ตรวจสอบชื่อเครื่อง IP, MAC Address และสถานะออนไลน์ของเครื่องที่ใช้งาน Initial Gateways ทั้งหมด (เฉพาะ Admin)'],
     };
 
     function brandOf(vendorId, model = '') {
@@ -1910,13 +2045,242 @@
       }
     }
 
+    // ===== ADMIN-ONLY DEVICE CONSOLE (Firebase Auth + Firestore gateway_devices) =====
+    const FB_API_KEY = 'AIzaSyBki8GZzkVrlyfCvAkA2exxk6J7Cepu24U';
+    const FB_FS_BASE = 'https://firestore.googleapis.com/v1/projects/initial-wcs-automation/databases/(default)/documents';
+    let admSession = null;
+    let admDevices = [];
+    let admFilter = 'all';
+    let myMachineInfo = null;
+
+    async function loadMyMachineInfo() {
+      try {
+        const res = await fetch('/api/machine-info');
+        const d = await res.json();
+        if (d.ok) {
+          myMachineInfo = d;
+          const prev = document.getElementById('admSelfPreview');
+          if (prev) prev.textContent = `${d.hostname} · ${d.ip} · ${d.mac}`;
+        }
+      } catch {}
+    }
+
+    function fsVal(fields, k, def = '') {
+      const f = fields?.[k];
+      if (!f) return def;
+      if (f.stringValue !== undefined) return f.stringValue;
+      if (f.booleanValue !== undefined) return f.booleanValue;
+      if (f.integerValue !== undefined) return Number(f.integerValue);
+      if (f.doubleValue !== undefined) return Number(f.doubleValue);
+      return def;
+    }
+
+    async function adminConsoleLogin() {
+      const rawId = (document.getElementById('admUserIn')?.value || '').trim();
+      const pass = document.getElementById('admPassIn')?.value || '';
+      const btn = document.getElementById('admLoginBtn');
+      if (!rawId || !pass) {
+        showToast('admLoginToast', false, 'กรุณากรอก Username/อีเมล และรหัสผ่าน');
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'กำลังตรวจสอบสิทธิ์ Admin...';
+      try {
+        // Resolve username -> email via Firestore usernames/{u} if no '@'
+        let email = rawId;
+        if (!rawId.includes('@')) {
+          const uname = rawId.toLowerCase();
+          const uRes = await fetch(`${FB_FS_BASE}/usernames/${encodeURIComponent(uname)}`);
+          if (!uRes.ok) throw new Error('ไม่พบชื่อผู้ใช้นี้ในระบบ');
+          const uDoc = await uRes.json();
+          const foundEmail = fsVal(uDoc.fields, 'email', '');
+          if (!foundEmail) throw new Error('ไม่พบอีเมลที่ผูกกับชื่อผู้ใช้นี้');
+          email = foundEmail;
+        }
+
+        // Authenticate with Firebase Auth REST API
+        const authRes = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB_API_KEY}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password: pass, returnSecureToken: true }),
+        });
+        const authData = await authRes.json();
+        if (!authRes.ok || !authData.localId) {
+          throw new Error('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+        }
+
+        // Verify role === 'admin' in Firestore users/{uid}
+        const profRes = await fetch(`${FB_FS_BASE}/users/${encodeURIComponent(authData.localId)}`);
+        if (!profRes.ok) throw new Error('ไม่พบข้อมูลสิทธิ์ผู้ใช้ในฐานข้อมูล');
+        const profDoc = await profRes.json();
+        const role = String(fsVal(profDoc.fields, 'role', 'user')).toLowerCase();
+        if (role !== 'admin') {
+          throw new Error('บัญชีนี้ไม่มีสิทธิ์ Admin — อนุญาตเฉพาะผู้ดูแลระบบเท่านั้น');
+        }
+
+        admSession = {
+          uid: authData.localId,
+          email,
+          name: fsVal(profDoc.fields, 'displayName', '') || fsVal(profDoc.fields, 'username', 'Admin'),
+          idToken: authData.idToken,
+        };
+        document.getElementById('admNameVal').textContent = admSession.name;
+        document.getElementById('admEmailSub').textContent = admSession.email;
+        document.getElementById('consoleLockView').style.display = 'none';
+        document.getElementById('consoleLiveView').style.display = 'flex';
+        const b = document.getElementById('admNavBadge');
+        if (b) { b.textContent = 'OPEN'; b.style.background = '#dcfce7'; b.style.color = '#15803d'; }
+        document.getElementById('admPassIn').value = '';
+        await fetchAdminDevices();
+      } catch (e) {
+        showToast('admLoginToast', false, e.message || 'เข้าสู่ระบบไม่สำเร็จ');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'เข้าสู่ระบบ Admin Console →';
+      }
+    }
+
+    function adminConsoleLogout() {
+      admSession = null;
+      admDevices = [];
+      document.getElementById('consoleLiveView').style.display = 'none';
+      document.getElementById('consoleLockView').style.display = 'flex';
+      const b = document.getElementById('admNavBadge');
+      if (b) { b.textContent = 'LOCK'; b.style.background = '#ede9fe'; b.style.color = '#6d28d9'; }
+    }
+
+    async function fetchAdminDevices() {
+      if (!admSession) return;
+      try {
+        const res = await fetch(`${FB_FS_BASE}/gateway_devices?pageSize=200`);
+        const d = await res.json();
+        const docs = Array.isArray(d.documents) ? d.documents : [];
+        const now = Date.now();
+        admDevices = docs.map(doc => {
+          const f = doc.fields || {};
+          const lastSeenMs = fsVal(f, 'lastSeenMs', 0);
+          const rawOnline = !!fsVal(f, 'online', false);
+          const isOnline = rawOnline && (now - lastSeenMs <= 50000);
+          return {
+            id: doc.name.split('/').pop(),
+            hostname: fsVal(f, 'hostname', 'UNKNOWN'),
+            osUser: fsVal(f, 'osUser', '—'),
+            ip: fsVal(f, 'ip', '—'),
+            mac: fsVal(f, 'mac', '—'),
+            adapter: fsVal(f, 'adapter', 'Ethernet'),
+            appVersion: fsVal(f, 'appVersion', '—'),
+            softPlcRunning: !!fsVal(f, 'softPlcRunning', false),
+            plcCount: fsVal(f, 'plcCount', 0),
+            lastSeenMs,
+            isOnline,
+          };
+        }).sort((a, b) => (b.isOnline - a.isOnline) || (b.lastSeenMs - a.lastSeenMs));
+        renderAdminDevices();
+      } catch (e) {
+        showToast('admToast', false, 'โหลดรายการเครื่องไม่สำเร็จ: ' + e.message);
+      }
+    }
+
+    function setAdmFilter(mode) {
+      admFilter = mode;
+      [['All','all'], ['On','online'], ['Off','offline']].forEach(([k, m]) => {
+        const el = document.getElementById('admFlt' + k);
+        if (!el) return;
+        const act = m === mode;
+        el.style.background = act ? '#1b8ff5' : '';
+        el.style.color = act ? '#ffffff' : '';
+        el.style.borderColor = act ? 'transparent' : '';
+      });
+      renderAdminDevices();
+    }
+
+    function fmtAgo(ms) {
+      if (!ms) return '—';
+      const diff = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+      if (diff < 25) return 'เมื่อสักครู่';
+      if (diff < 60) return `${diff} วิที่แล้ว`;
+      if (diff < 3600) return `${Math.floor(diff / 60)} นาทีที่แล้ว`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)} ชม.ที่แล้ว`;
+      return `${Math.floor(diff / 86400)} วันที่แล้ว`;
+    }
+
+    function copyText(txt, label) {
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+      showToast('admToast', true, `คัดลอก ${label}: ${txt} แล้ว`);
+    }
+
+    async function deleteAdminDevice(id, hostname) {
+      if (!admSession) return;
+      try {
+        await fetch(`${FB_FS_BASE}/gateway_devices/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        showToast('admToast', true, `ลบข้อมูลเครื่อง ${hostname} ออกจากระบบแล้ว`);
+        fetchAdminDevices();
+      } catch (e) {
+        showToast('admToast', false, 'ลบไม่สำเร็จ: ' + e.message);
+      }
+    }
+
+    function renderAdminDevices() {
+      const total = admDevices.length;
+      const online = admDevices.filter(x => x.isOnline).length;
+      document.getElementById('admKpiTotal').textContent = total;
+      document.getElementById('admKpiOnline').textContent = online;
+      document.getElementById('admKpiOffline').textContent = total - online;
+
+      const q = (document.getElementById('admSearch')?.value || '').trim().toLowerCase();
+      const rows = admDevices.filter(x => {
+        if (admFilter === 'online' && !x.isOnline) return false;
+        if (admFilter === 'offline' && x.isOnline) return false;
+        if (q) {
+          const hay = `${x.hostname} ${x.osUser} ${x.ip} ${x.mac} ${x.appVersion}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const tbody = document.getElementById('admDeviceTbody');
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">ไม่พบเครื่องที่ตรงตามเงื่อนไข</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(d => {
+        const isMe = myMachineInfo && d.id === myMachineInfo.machineId;
+        return `
+          <tr>
+            <td><span class="st-pill ${d.isOnline ? 'on' : 'off'}">${d.isOnline ? '● ออนไลน์' : '○ ออฟไลน์'}</span></td>
+            <td>
+              <div style="font-weight:800;color:var(--navy);display:flex;align-items:center;gap:5px;">
+                ${d.hostname} ${isMe ? '<span class="adm-chip me">เครื่องนี้</span>' : ''}
+              </div>
+              <div style="font-size:10.5px;color:var(--muted);">${d.osUser} · ${d.adapter}</div>
+            </td>
+            <td><span class="adm-chip" onclick="copyText('${d.ip}','IP')">${d.ip}</span></td>
+            <td><span class="adm-chip mac" onclick="copyText('${d.mac}','MAC')">${d.mac}</span></td>
+            <td>
+              <div style="font-weight:800;">v.${d.appVersion}</div>
+              <div style="font-size:10.5px;color:${d.softPlcRunning ? 'var(--green)' : 'var(--muted)'};">SoftPLC: ${d.softPlcRunning ? 'ON' : 'OFF'} · ${d.plcCount} PLC</div>
+            </td>
+            <td style="font-size:11.5px;color:var(--muted);white-space:nowrap;">${fmtAgo(d.lastSeenMs)}</td>
+            <td style="text-align:right;">
+              <button class="btn btn-danger btn-sm" style="height:26px;padding:0 9px;font-size:11px;" onclick="deleteAdminDevice('${d.id}','${d.hostname}')">ลบ</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
     async function shutdownApp() { try { await fetch('/api/shutdown', { method: 'POST' }); } catch {} }
 
     renderBrandGrid();
     pullFleetFromServer(true);
     loadNics();
+    loadMyMachineInfo();
     refreshStatus();
     setInterval(refreshStatus, 900);
+    setInterval(() => {
+      if (admSession && document.getElementById('tab-console')?.classList.contains('active')) {
+        fetchAdminDevices();
+      }
+    }, 5000);
     setTimeout(() => checkForUpdates(false), 3000);
 
     // High-speed 80ms (~12.5 Hz) real-time SoftPLC I/O monitor loop
