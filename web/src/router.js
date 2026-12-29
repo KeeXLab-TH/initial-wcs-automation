@@ -44,7 +44,12 @@ export function parseRoute(pathname = window.location.pathname, search = window.
   if (clean.startsWith('/gateways/')) {
     const parts = clean.slice('/gateways/'.length).split('/').filter(Boolean);
     const plcId = decodeURIComponent(parts[0] || '');
-    const subTab = parts[1] === 'test' ? 'testio' : 'mapping';
+    const subTab =
+      parts[1] === 'test' || parts[1] === 'monitor'
+        ? 'testio'
+        : parts[1] === 'connection'
+        ? 'connection'
+        : 'mapping';
     return { page: 'gateways', projectId: null, plcId: plcId || null, subTab, fromProjectId, tab: null };
   }
   if (clean.startsWith('/projects/')) {
@@ -72,7 +77,9 @@ export function buildPath({ page, projectId, plcId, subTab, fromProjectId, tab }
   if (page === 'gateways') {
     if (plcId) {
       const enc = encodeURIComponent(plcId);
-      return subTab === 'testio' ? `/gateways/${enc}/test${suffix}` : `/gateways/${enc}${suffix}`;
+      if (subTab === 'testio') return `/gateways/${enc}/monitor${suffix}`;
+      if (subTab === 'connection') return `/gateways/${enc}/connection${suffix}`;
+      return `/gateways/${enc}${suffix}`;
     }
     return `/gateways${suffix}`;
   }

@@ -10857,3 +10857,38 @@ textarea {
     max-height: 140px;
   }
 }
+
+
+/* ===== Dedicated Connection Tab & Clean Focus Ring ===== */
+.plc-mode-btn:focus {
+  outline: none;
+}
+.plc-mode-btn:focus-visible {
+  box-shadow: 0 0 0 3px rgba(27, 143, 245, 0.25);
+}
+.plc-conn-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 6px 4px;
+  max-width: 960px;
+  width: 100%;
+  margin: 0 auto;
+}
+.plc-conn-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.plc-conn-card {
+  padding: 18px 20px !important;
+}
+@media (max-width: 860px) {
+  .plc-conn-grid {
+    grid-template-columns: 1fr;
+  }
+}

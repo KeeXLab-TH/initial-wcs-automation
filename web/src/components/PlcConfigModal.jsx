@@ -20,6 +20,7 @@ import {
   Play,
   Square,
   ListChecks,
+  Activity,
   ArrowLeft,
   ChevronRight,
 } from 'lucide-react';
@@ -47,9 +48,8 @@ export default function PlcConfigModal({
 }) {
   const [draft, setDraft] = useState(plcConfig);
   const [selectedPlcId, setSelectedPlcId] = useState(plcConfig?.plcs?.[0]?.id || 'plc_1');
-  const [modalView, setModalView] = useState('list'); // 'list' (Device Hub) | 'detail' (Config & Test I/O)
-  const [studioTab, setStudioTab] = useState('mapping'); // 'mapping' | 'testio'
-  const [showConnRail, setShowConnRail] = useState(false); // Collapsible PLC settings drawer so Wiring Board has full breathing room!
+  const [modalView, setModalView] = useState('list'); // 'list' (Device Hub) | 'detail' (Connection / I/O Mapping / Monitor I/O)
+  const [studioTab, setStudioTab] = useState('mapping'); // 'connection' | 'mapping' | 'testio'
   const [filterType, setFilterType] = useState('ALL'); // ALL | DI | AI | DO | AO
   const [showAllPlcsIo, setShowAllPlcsIo] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
@@ -143,7 +143,13 @@ export default function PlcConfigModal({
       if (initialPlcId && plcConfig.plcs.some((p) => p.id === initialPlcId)) {
         setSelectedPlcId(initialPlcId);
         setModalView('detail');
-        setStudioTab(initialSubTab === 'testio' ? 'testio' : 'mapping');
+        setStudioTab(
+          initialSubTab === 'testio'
+            ? 'testio'
+            : initialSubTab === 'connection'
+            ? 'connection'
+            : 'mapping'
+        );
       } else {
         setModalView('list');
         setSelectedPlcId((prev) =>
@@ -788,6 +794,14 @@ export default function PlcConfigModal({
             <div className="plc-mode-switch">
               <button
                 type="button"
+                className={`plc-mode-btn ${studioTab === 'connection' ? 'active' : ''}`}
+                onClick={() => setStudioTab('connection')}
+              >
+                <Sliders size={14} />
+                <span>Connection</span>
+              </button>
+              <button
+                type="button"
                 className={`plc-mode-btn ${studioTab === 'mapping' ? 'active' : ''}`}
                 onClick={() => setStudioTab('mapping')}
               >
@@ -799,8 +813,8 @@ export default function PlcConfigModal({
                 className={`plc-mode-btn ${studioTab === 'testio' ? 'active' : ''}`}
                 onClick={() => setStudioTab('testio')}
               >
-                <Zap size={14} />
-                <span>TEST I/O</span>
+                <Activity size={14} />
+                <span>Monitor I/O</span>
               </button>
             </div>
           )}
@@ -987,8 +1001,8 @@ export default function PlcConfigModal({
                             className="gw-btn-soft"
                             onClick={() => handleOpenPlcDetail(plc.id, 'testio')}
                           >
-                            <Zap size={13} />
-                            <span>TEST I/O</span>
+                            <Activity size={13} />
+                            <span>Monitor I/O</span>
                           </button>
                           <button
                             type="button"
@@ -1043,231 +1057,242 @@ export default function PlcConfigModal({
             </div>
           </div>
         ) : (
-        <div className={`plc-detail-layout ${studioTab === 'mapping' && !showConnRail ? 'wiring-full' : ''}`}>
-          {/* Collapsible Connection Settings Sidebar (always shown on TEST I/O, toggleable on I/O Mapping!) */}
-          {(studioTab === 'testio' || showConnRail) && (
-          <aside className="plc-config-rail">
-            {/* Quick PLC Switcher if multiple PLCs exist */}
-            {draft.plcs.length > 1 && (
-              <div className="plc-quick-tabs">
-                {draft.plcs.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className={`plc-qtab ${activePlc?.id === p.id ? 'active' : ''}`}
-                    onClick={() => setSelectedPlcId(p.id)}
-                  >
-                    {p.name}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {activePlc && (
-              <section className="plc-rail-card">
-                <div className="plc-rail-head">
-                  <span className="plc-rail-title">
-                    <Sliders size={13} />
-                    <span>การเชื่อมต่อ PLC</span>
-                  </span>
-                  <label className="plc-enable-toggle">
-                    <input
-                      type="checkbox"
-                      checked={activePlc.enabled}
-                      onChange={(e) =>
-                        handleUpdatePlc(activePlc.id, { enabled: e.target.checked })
-                      }
-                    />
-                    <span>{activePlc.enabled ? 'เปิด' : 'ปิด'}</span>
-                  </label>
-                </div>
-
-                <div className="plc-rail-form">
-                  <label className="plc-field">
-                    <span>ชื่ออุปกรณ์</span>
-                    <input
-                      type="text"
-                      value={activePlc.name}
-                      onChange={(e) => handleUpdatePlc(activePlc.id, { name: e.target.value })}
-                    />
-                  </label>
-
-                  <div className="plc-field-row2">
-                    <label className="plc-field">
-                      <span>ยี่ห้อ</span>
-                      <select
-                        value={activeVendor.id}
-                        onChange={(e) => {
-                          const nextV = getVendorById(e.target.value);
-                          const firstProto = nextV.protocols[0];
-                          handleUpdatePlc(activePlc.id, {
-                            vendor: nextV.id,
-                            model: nextV.models[0],
-                            protocol: firstProto.id,
-                            port: firstProto.defaultPort,
-                          });
-                        }}
+        <div className="plc-detail-layout wiring-full">
+          {/* Full-width Studio Stage: Connection | I/O Mapping | Monitor I/O */}
+          <main className="plc-main-stage">
+            {studioTab === 'connection' ? (
+              <div className="plc-conn-page">
+                {draft.plcs.length > 1 && (
+                  <div className="plc-quick-tabs">
+                    {draft.plcs.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={`plc-qtab ${activePlc?.id === p.id ? 'active' : ''}`}
+                        onClick={() => setSelectedPlcId(p.id)}
                       >
-                        {PLC_VENDORS.map((v) => (
-                          <option key={v.id} value={v.id}>
-                            {v.short}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="plc-field">
-                      <span>รุ่น PLC</span>
-                      <select
-                        value={activePlc.model}
-                        onChange={(e) => handleUpdatePlc(activePlc.id, { model: e.target.value })}
-                      >
-                        {activeVendor.models.map((m) => (
-                          <option key={m} value={m}>
-                            {m}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                        {p.name}
+                      </button>
+                    ))}
                   </div>
+                )}
 
-                  <div className="plc-field-row2">
-                    <label className="plc-field">
-                      <span>IP Address</span>
-                      <input
-                        type="text"
-                        className="mono"
-                        value={activePlc.ip}
-                        onChange={(e) => handleUpdatePlc(activePlc.id, { ip: e.target.value })}
-                        placeholder={activeVendor.defaultIp}
-                      />
-                    </label>
-                    <label className="plc-field">
-                      <span>Port</span>
-                      <input
-                        type="number"
-                        className="mono"
-                        value={activePlc.port}
-                        onChange={(e) =>
-                          handleUpdatePlc(activePlc.id, { port: Number(e.target.value) || 5010 })
-                        }
-                      />
-                    </label>
-                  </div>
+                <div className="plc-conn-grid">
+                  {activePlc && (
+                    <section className="plc-rail-card plc-conn-card">
+                      <div className="plc-rail-head">
+                        <span className="plc-rail-title">
+                          <Sliders size={14} />
+                          <span>การเชื่อมต่อ PLC</span>
+                        </span>
+                        <label className="plc-enable-toggle">
+                          <input
+                            type="checkbox"
+                            checked={activePlc.enabled}
+                            onChange={(e) =>
+                              handleUpdatePlc(activePlc.id, { enabled: e.target.checked })
+                            }
+                          />
+                          <span>{activePlc.enabled ? 'เปิดใช้งาน' : 'ปิดชั่วคราว'}</span>
+                        </label>
+                      </div>
 
-                  <div className="plc-field-row2">
-                    <label className="plc-field">
-                      <span>โปรโตคอล</span>
-                      <select
-                        value={activePlc.protocol}
-                        onChange={(e) => {
-                          const proto = activeVendor.protocols.find((p) => p.id === e.target.value);
-                          handleUpdatePlc(activePlc.id, {
-                            protocol: e.target.value,
-                            port: proto?.defaultPort || activePlc.port,
-                          });
-                        }}
-                      >
-                        {activeVendor.protocols.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="plc-field">
-                      <span>Scan (ms)</span>
-                      <input
-                        type="number"
-                        className="mono"
-                        min={10}
-                        max={1000}
-                        step={10}
-                        value={activePlc.scanMs}
-                        onChange={(e) =>
-                          handleUpdatePlc(activePlc.id, { scanMs: Number(e.target.value) || 50 })
-                        }
-                      />
-                    </label>
-                  </div>
+                      <div className="plc-rail-form">
+                        <label className="plc-field">
+                          <span>ชื่ออุปกรณ์</span>
+                          <input
+                            type="text"
+                            value={activePlc.name}
+                            onChange={(e) => handleUpdatePlc(activePlc.id, { name: e.target.value })}
+                          />
+                        </label>
 
-                  <button
-                    type="button"
-                    className="plc-ping-full"
-                    onClick={() => handleTestBridge(activePlc)}
-                  >
-                    {activeTest?.status === 'ready' ? <Wifi size={14} /> : <WifiOff size={14} />}
-                    <span>ทดสอบเชื่อมต่อ PLC</span>
-                  </button>
+                        <div className="plc-field-row2">
+                          <label className="plc-field">
+                            <span>ยี่ห้อ</span>
+                            <select
+                              value={activeVendor.id}
+                              onChange={(e) => {
+                                const nextV = getVendorById(e.target.value);
+                                const firstProto = nextV.protocols[0];
+                                handleUpdatePlc(activePlc.id, {
+                                  vendor: nextV.id,
+                                  model: nextV.models[0],
+                                  protocol: firstProto.id,
+                                  port: firstProto.defaultPort,
+                                });
+                              }}
+                            >
+                              {PLC_VENDORS.map((v) => (
+                                <option key={v.id} value={v.id}>
+                                  {v.short}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="plc-field">
+                            <span>รุ่น PLC</span>
+                            <select
+                              value={activePlc.model}
+                              onChange={(e) => handleUpdatePlc(activePlc.id, { model: e.target.value })}
+                            >
+                              {activeVendor.models.map((m) => (
+                                <option key={m} value={m}>
+                                  {m}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
 
-                  {activeTest && (
-                    <div className={`plc-test-banner status-${activeTest.status}`}>
-                      <span>{activeTest.msg}</span>
-                    </div>
+                        <div className="plc-field-row2">
+                          <label className="plc-field">
+                            <span>IP Address</span>
+                            <input
+                              type="text"
+                              className="mono"
+                              value={activePlc.ip}
+                              onChange={(e) => handleUpdatePlc(activePlc.id, { ip: e.target.value })}
+                              placeholder={activeVendor.defaultIp}
+                            />
+                          </label>
+                          <label className="plc-field">
+                            <span>Port</span>
+                            <input
+                              type="number"
+                              className="mono"
+                              value={activePlc.port}
+                              onChange={(e) =>
+                                handleUpdatePlc(activePlc.id, { port: Number(e.target.value) || 5010 })
+                              }
+                            />
+                          </label>
+                        </div>
+
+                        <div className="plc-field-row2">
+                          <label className="plc-field">
+                            <span>โปรโตคอล</span>
+                            <select
+                              value={activePlc.protocol}
+                              onChange={(e) => {
+                                const proto = activeVendor.protocols.find((p) => p.id === e.target.value);
+                                handleUpdatePlc(activePlc.id, {
+                                  protocol: e.target.value,
+                                  port: proto?.defaultPort || activePlc.port,
+                                });
+                              }}
+                            >
+                              {activeVendor.protocols.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="plc-field">
+                            <span>Scan (ms)</span>
+                            <input
+                              type="number"
+                              className="mono"
+                              min={10}
+                              max={1000}
+                              step={10}
+                              value={activePlc.scanMs}
+                              onChange={(e) =>
+                                handleUpdatePlc(activePlc.id, { scanMs: Number(e.target.value) || 50 })
+                              }
+                            />
+                          </label>
+                        </div>
+
+                        <button
+                          type="button"
+                          className="plc-ping-full"
+                          onClick={() => handleTestBridge(activePlc)}
+                        >
+                          {activeTest?.status === 'ready' ? <Wifi size={14} /> : <WifiOff size={14} />}
+                          <span>ทดสอบเชื่อมต่อ PLC</span>
+                        </button>
+
+                        {activeTest && (
+                          <div className={`plc-test-banner status-${activeTest.status}`}>
+                            <span>{activeTest.msg}</span>
+                          </div>
+                        )}
+
+                        <div className="plc-addr-hint-compact mono">
+                          รูปแบบ: {activeVendor.addressHint}
+                        </div>
+                      </div>
+                    </section>
                   )}
 
-                  <div className="plc-addr-hint-compact mono">
-                    รูปแบบ: {activeVendor.addressHint}
-                  </div>
+                  {/* PC Ethernet NIC & Gateway Runtime Status Card */}
+                  <section className="plc-rail-card plc-conn-card">
+                    <div className="plc-rail-head">
+                      <span className="plc-rail-title">
+                        <Network size={14} />
+                        <span>การ์ดแลนเครื่องนี้ &amp; Gateway</span>
+                      </span>
+                      <button
+                        type="button"
+                        className="plc-nic-refresh"
+                        onClick={fetchLocalAdapters}
+                        title="สแกน IP การ์ดแลนใหม่"
+                      >
+                        <RefreshCw size={12} className={netLoading ? 'spin' : ''} />
+                      </button>
+                    </div>
+
+                    <div className="plc-rail-form">
+                      <label className="plc-field">
+                        <span>เลือกการ์ดแลนที่ใช้เชื่อมต่อ PLC</span>
+                        {netAdapters.length > 0 ? (
+                          <select
+                            className="plc-bridge-input mono"
+                            value={activeLocalIp}
+                            onChange={(e) => {
+                              const found = netAdapters.find((a) => a.address === e.target.value);
+                              setDraft((prev) => ({
+                                ...prev,
+                                localIp: e.target.value,
+                                localAdapter: found?.name || prev.localAdapter,
+                              }));
+                            }}
+                          >
+                            {netAdapters.map((a) => (
+                              <option key={`${a.name}_${a.address}`} value={a.address}>
+                                {a.name} · {a.address}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <div className="plc-nic-static mono">Ethernet · {activeLocalIp}</div>
+                        )}
+                      </label>
+
+                      <div className={`plc-subnet-badge ${sameSubnet ? 'ok' : 'warn'}`}>
+                        <span className="plc-subnet-dot" />
+                        <span>
+                          {sameSubnet
+                            ? `วง LAN เดียวกับ ${activePlc?.ip} · พร้อมเชื่อมต่อ`
+                            : `คนละวง LAN กับ ${activePlc?.ip} (ใช้ได้ปกติหากเชื่อมผ่าน SoftPLC 127.0.0.x)`}
+                        </span>
+                      </div>
+
+                      <div className={`plc-subnet-badge ${gwAppOnline ? 'ok' : 'warn'}`}>
+                        <span className="plc-subnet-dot" />
+                        <span>
+                          {gwAppOnline
+                            ? 'Initial Gateways .exe กำลังทำงานและซิงก์ข้อมูลสดอยู่'
+                            : 'ยังไม่ได้เปิด Initial Gateways .exe บนเครื่องนี้'}
+                        </span>
+                      </div>
+                    </div>
+                  </section>
                 </div>
-              </section>
-            )}
-
-            {/* Compact PC Ethernet NIC Card */}
-            <section className="plc-rail-card">
-              <div className="plc-rail-head">
-                <span className="plc-rail-title">
-                  <Network size={13} />
-                  <span>การ์ดแลนเครื่องนี้</span>
-                </span>
-                <button
-                  type="button"
-                  className="plc-nic-refresh"
-                  onClick={fetchLocalAdapters}
-                  title="สแกน IP การ์ดแลนใหม่"
-                >
-                  <RefreshCw size={12} className={netLoading ? 'spin' : ''} />
-                </button>
               </div>
-
-              {netAdapters.length > 0 ? (
-                <select
-                  className="plc-bridge-input mono"
-                  value={activeLocalIp}
-                  onChange={(e) => {
-                    const found = netAdapters.find((a) => a.address === e.target.value);
-                    setDraft((prev) => ({
-                      ...prev,
-                      localIp: e.target.value,
-                      localAdapter: found?.name || prev.localAdapter,
-                    }));
-                  }}
-                >
-                  {netAdapters.map((a) => (
-                    <option key={`${a.name}_${a.address}`} value={a.address}>
-                      {a.name} · {a.address}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <div className="plc-nic-static mono">Ethernet · {activeLocalIp}</div>
-              )}
-
-              <div className={`plc-subnet-badge ${sameSubnet ? 'ok' : 'warn'}`}>
-                <span className="plc-subnet-dot" />
-                <span>
-                  {sameSubnet
-                    ? `วง LAN เดียวกับ ${activePlc?.ip} · พร้อมเชื่อม`
-                    : `คนละวง LAN กับ ${activePlc?.ip}`}
-                </span>
-              </div>
-            </section>
-          </aside>
-          )}
-
-          {/* Right Main Viewport-Fitted I/O Workspace (Zero Horizontal Scroll, Zero Page Overflow!) */}
-          <main className="plc-main-stage">
-
-            {studioTab === 'testio' ? (
+            ) : studioTab === 'testio' ? (
               <PlcTestIoPanel
                 plc={activePlc}
                 localIp={activeLocalIp}
@@ -1283,8 +1308,8 @@ export default function PlcConfigModal({
                 plcLiveValues={plcLiveMap}
                 plcPollOn={plcPollOn}
                 plcReadMeta={plcReadMeta}
-                showSettings={showConnRail}
-                onToggleSettings={() => setShowConnRail((v) => !v)}
+                showSettings={false}
+                onToggleSettings={() => setStudioTab('connection')}
                 onTestBridge={handleTestBridge}
                 onReadPlc={readMappedPlcValues}
                 onTogglePoll={() => setPlcPollOn((v) => !v)}
