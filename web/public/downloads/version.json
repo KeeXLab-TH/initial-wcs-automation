@@ -1,7 +1,7 @@
 {
-  "version": "1.7.0",
-  "fileName": "Initial Gateways v.1.7.0.exe",
+  "version": "1.7.1",
+  "fileName": "Initial Gateways v.1.7.1.exe",
   "releasedAt": "2026-12-29",
   "downloadUrl": "https://initial-wcs.vercel.app/downloads/Initial_Gateways.exe",
-  "notes": "ยกเครื่องดีไซน์ UX/UI ใหม่ทั้งแอป: ลบขอบโฟกัสดำ, เพิ่มคอนทราสต์พื้นหลัง-การ์ดให้คมชัด, แถบสีบน KPI, รวมกล่องสถานะ Sidebar, สลับรายการ PLC ขึ้นด้านบนพร้อมช่องชื่อเต็ม, แถบ Log สไตล์คอนโซลสะอาดตา และ Segmented Tabs ในหน้าคู่มือ"
+  "notes": "แก้ไขกรอบไอคอนบนการ์ด KPI ให้กลับมากลมมนสมดุลสวยงาม (44x44px) พร้อมอัปเกรดไอคอน CPU PLC"
 }

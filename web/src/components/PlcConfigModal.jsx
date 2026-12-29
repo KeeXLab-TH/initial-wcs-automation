@@ -807,8 +807,8 @@ export default function PlcConfigModal({
             <a
               className="plc-hdr-btn plc-dl-gw-btn"
               href="/downloads/Initial_Gateways.exe"
-              download="Initial Gateways v.1.7.0.exe"
-              title="ดาวน์โหลด Initial Gateways v.1.7.0.exe"
+              download="Initial Gateways v.1.7.1.exe"
+              title="ดาวน์โหลด Initial Gateways v.1.7.1.exe"
             >
               <Download size={14} />
               <span>Gateway .exe</span>
@@ -902,10 +902,10 @@ export default function PlcConfigModal({
                   <a
                     className="home-v2-btn ghost"
                     href="/downloads/Initial_Gateways.exe"
-                    download="Initial Gateways v.1.7.0.exe"
+                    download="Initial Gateways v.1.7.1.exe"
                   >
                     <Download size={14} />
-                    <span>ดาวน์โหลด Initial Gateways v.1.7.0.exe</span>
+                    <span>ดาวน์โหลด Initial Gateways v.1.7.1.exe</span>
                   </a>
                 </div>
               </div>
