@@ -62,6 +62,70 @@ function createWorkerInterval(callback, intervalMs) {
     return () => clearInterval(id);
   }
 }
+
+// Keep Chrome from throttling or freezing the tab when minimized to taskbar:
+// Combines a Web Lock + silent AudioContext (0 gain) armed on first user gesture.
+function startChromeBackgroundKeepalive() {
+  let audioCtx = null;
+  let releaseLock = null;
+  let stopped = false;
+
+  // 1. Hold a Web Lock so Chrome never freezes/discards this tab
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    navigator.locks
+      .request('initial_wcs_realtime_keepalive', () => new Promise((resolve) => {
+        if (stopped) {
+          resolve();
+        } else {
+          releaseLock = resolve;
+        }
+      }))
+      .catch(() => {});
+  }
+
+  // 2. Arm a completely silent (gain = 0) Web Audio context on first user interaction
+  const armAudio = () => {
+    if (stopped || audioCtx) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      gain.gain.value = 0.00001; // inaudible keepalive
+      osc.frequency.value = 1;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      audioCtx = ctx;
+      window.removeEventListener('pointerdown', armAudio);
+      window.removeEventListener('keydown', armAudio);
+    } catch {
+      // ignore if blocked
+    }
+  };
+
+  armAudio();
+  window.addEventListener('pointerdown', armAudio, { passive: true });
+  window.addEventListener('keydown', armAudio, { passive: true });
+
+  return () => {
+    stopped = true;
+    window.removeEventListener('pointerdown', armAudio);
+    window.removeEventListener('keydown', armAudio);
+    if (releaseLock) {
+      releaseLock();
+      releaseLock = null;
+    }
+    if (audioCtx) {
+      audioCtx.close().catch(() => {});
+      audioCtx = null;
+    }
+  };
+}
 import {
   loadPlcConfig,
   savePlcConfig,
@@ -952,12 +1016,14 @@ export default function App() {
     }
 
     let stopBgSimRef = null;
+    const stopKeepalive = startChromeBackgroundKeepalive();
     boot();
 
     return () => {
       cancelled = true;
       cancelAnimationFrame(rafId);
       if (stopBgSimRef) stopBgSimRef();
+      stopKeepalive();
       if (simRef.current) {
         simRef.current.free();
         simRef.current = null;

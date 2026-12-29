@@ -97,9 +97,9 @@ export default function TelemetryPanel({
             <span>โหมด Programmer · ควบคุมจาก PLC ภายนอก</span>
           </div>
           <span
-            className={`plc-banner-pill mono ${plcSyncStatus?.connected ? 'is-ok' : ''}`}
+            className={`plc-banner-pill mono ${plcSyncStatus?.state === 'live' ? 'is-ok' : ''}`}
           >
-            {plcSyncStatus?.connected
+            {plcSyncStatus?.state === 'live'
               ? plcSyncStatus?.latencyMs != null
                 ? `LIVE · ${plcSyncStatus.latencyMs}ms`
                 : 'LIVE'
