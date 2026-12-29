@@ -25,18 +25,13 @@ const OUTPUT_SLOTS = [
   { addr: 'D200', type: 'AO' },
 ];
 
-function shortModelCode(model = 'FX5U') {
+function vendorBrandBanner(model = 'Mitsubishi FX5U') {
   const m = String(model).toUpperCase();
-  if (m.includes('FX5UC')) return 'FX5UC';
-  if (m.includes('FX5U')) return 'FX5U';
-  if (m.includes('FX3U')) return 'FX3U';
-  if (m.includes('R04')) return 'R04';
-  if (m.includes('S7-1200')) return 'S7-1200';
-  if (m.includes('S7-1500')) return 'S7-1500';
-  if (m.includes('MICRO8')) return 'M800';
-  if (m.includes('NX1')) return 'NX1P2';
-  if (m.includes('CODESYS')) return 'CODESYS';
-  return m.split(' ').pop() || 'FX5U';
+  if (m.includes('SIEMENS') || m.includes('S7-')) return 'SIEMENS PLC';
+  if (m.includes('MICRO8') || m.includes('COMPACTLOGIX') || m.includes('ALLEN')) return 'ALLEN-BRADLEY';
+  if (m.includes('OMRON') || m.includes('NX1') || m.includes('NJ')) return 'OMRON PLC';
+  if (m.includes('CODESYS') || m.includes('CECC')) return 'CODESYS PLC';
+  return 'MITSUBISHI PLC';
 }
 
 export default function PlcWiringBoard({
@@ -102,10 +97,11 @@ export default function PlcWiringBoard({
     const isAnalogSlot = slotType === 'AI' || slotType === 'AO';
     if (isAnalogItem !== isAnalogSlot) return;
 
-    // If another item already occupies this slot, unassign it cleanly (swap/clear)
+    const prevAddr = String(item.plcAddress || '').trim().toUpperCase();
+    // If another item already occupies this slot, SWAP them cleanly! (or unassign if dragged from tray)
     const existing = direction === 'INPUT' ? inputByAddr[slotAddr] : outputByAddr[slotAddr];
     if (existing && existing.id !== item.id) {
-      onUpdateMapping(existing.id, { plcAddress: '' });
+      onUpdateMapping(existing.id, { plcAddress: prevAddr || '' });
     }
     onUpdateMapping(item.id, { plcAddress: slotAddr });
     setDragItem(null);
@@ -148,7 +144,7 @@ export default function PlcWiringBoard({
   };
 
   const isOnline = activeTest?.status === 'ready';
-  const modelWater = shortModelCode(activePlc?.model);
+  const brandSpine = vendorBrandBanner(activePlc?.model);
 
   return (
     <div className="fio-stage">
@@ -246,10 +242,10 @@ export default function PlcWiringBoard({
           {plcReadMeta && <div className="fio-plc-meta mono">{plcReadMeta}</div>}
         </div>
 
-        {/* Visual Pin Matrix: Left Inputs (X0-X17 + D100) | Center Watermark | Right Outputs (Y0-Y17 + D200) */}
+        {/* Visual Pin Matrix: Left Inputs (X0-X17 + D100) | Open Center Spine ("MITSUBISHI PLC") | Right Outputs (Y0-Y17 + D200) */}
         <div className="fio-pin-matrix">
-          <div className="fio-watermark" aria-hidden="true">
-            {modelWater}
+          <div className="fio-module-housing" aria-hidden="true">
+            <div className="fio-spine-brand">{brandSpine}</div>
           </div>
 
           {INPUT_SLOTS.map((inSlot, idx) => {
@@ -343,7 +339,7 @@ export default function PlcWiringBoard({
                   )}
                 </div>
 
-                {/* PLC TERMINAL BLOCK CENTER (Input LED + Pin | Output Pin + LED) */}
+                {/* PLC TERMINAL BLOCK CENTER (Input LED + Pin | Open Spine | Output Pin + LED) */}
                 <div className="fio-terminal">
                   <button
                     type="button"
@@ -365,6 +361,8 @@ export default function PlcWiringBoard({
                     <span className={`fio-led ${inIsAi ? 'blue' : 'green'} ${inLive.active ? 'on' : ''}`} />
                     <span className="fio-pin-code mono">{inSlot.addr}</span>
                   </button>
+
+                  <div className="fio-spine-gap" />
 
                   <button
                     type="button"
@@ -484,7 +482,7 @@ export default function PlcWiringBoard({
             <i className="fio-lg-dot violet" /> Analog Out (AO)
           </span>
           <span className="fio-lg-tip">
-            <ArrowLeftRight size={11} /> ลากวางเพื่อเปลี่ยนขา PLC ได้ทันที
+            <ArrowLeftRight size={11} /> ลากสลับขา PLC ได้ทันที · กด “บันทึก” ด้านบนเพื่อเซฟ
           </span>
         </div>
       </section>

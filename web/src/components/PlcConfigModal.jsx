@@ -49,7 +49,6 @@ export default function PlcConfigModal({
   const [selectedPlcId, setSelectedPlcId] = useState(plcConfig?.plcs?.[0]?.id || 'plc_1');
   const [modalView, setModalView] = useState('list'); // 'list' (Device Hub) | 'detail' (Config & Test I/O)
   const [studioTab, setStudioTab] = useState('mapping'); // 'mapping' | 'testio'
-  const [mappingViewMode, setMappingViewMode] = useState('wiring'); // 'wiring' (Factory I/O style) | 'table'
   const [filterType, setFilterType] = useState('ALL'); // ALL | DI | AI | DO | AO
   const [showAllPlcsIo, setShowAllPlcsIo] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
@@ -1272,111 +1271,25 @@ export default function PlcConfigModal({
                 gatewayUrl={draft.gatewayUrl}
               />
             ) : (
-              <>
-                {/* I/O Mode Switcher (Visual Wiring Board vs Table) & Filter Bar */}
-                <div className="plc-filter-bar">
-                  <div className="plc-filter-pills">
-                    <div className="fio-mode-seg" role="group" aria-label="รูปแบบการแสดงผล I/O">
-                      <button
-                        type="button"
-                        className={`fio-seg-btn ${mappingViewMode === 'wiring' ? 'active' : ''}`}
-                        onClick={() => setMappingViewMode('wiring')}
-                      >
-                        บอร์ดต่อสาย (Visual)
-                      </button>
-                      <button
-                        type="button"
-                        className={`fio-seg-btn ${mappingViewMode === 'table' ? 'active' : ''}`}
-                        onClick={() => setMappingViewMode('table')}
-                      >
-                        ตารางขั้นสูง ({counts.di + counts.ai + counts.do + counts.ao})
-                      </button>
-                    </div>
-
-                    {mappingViewMode === 'table' &&
-                      [
-                        { id: 'ALL', label: `ทั้งหมด (${counts.di + counts.ai + counts.do + counts.ao})` },
-                        { id: 'DI', label: `DI (${counts.di})` },
-                        { id: 'AI', label: `AI (${counts.ai})` },
-                        { id: 'DO', label: `DO (${counts.do})` },
-                        { id: 'AO', label: `AO (${counts.ao})` },
-                      ].map((f) => (
-                        <button
-                          key={f.id}
-                          type="button"
-                          className={`plc-filter-pill ${filterType === f.id ? 'active' : ''}`}
-                          onClick={() => setFilterType(f.id)}
-                        >
-                          {f.label}
-                        </button>
-                      ))}
-                  </div>
-
-                  <div className="plc-live-read-bar">
-                    {plcReadMeta && mappingViewMode === 'table' && (
-                      <span className="plc-read-meta mono">{plcReadMeta}</span>
-                    )}
-                    {mappingViewMode === 'table' && (
-                      <>
-                        <button
-                          type="button"
-                          className="plc-mini-add"
-                          onClick={readMappedPlcValues}
-                          title="อ่านค่าจริงจาก PLC ตอนนี้"
-                        >
-                          <RefreshCw size={12} />
-                          <span>อ่านจาก PLC</span>
-                        </button>
-                        <button
-                          type="button"
-                          className={`plc-poll-btn ${plcPollOn ? 'active' : ''}`}
-                          onClick={() => setPlcPollOn((v) => !v)}
-                        >
-                          {plcPollOn ? <Square size={11} /> : <Play size={11} />}
-                          <span>{plcPollOn ? 'หยุดอ่านสด' : 'อ่านค่าสด'}</span>
-                        </button>
-                      </>
-                    )}
-                    {draft.plcs.length > 1 && (
-                      <label className="plc-scope-toggle">
-                        <input
-                          type="checkbox"
-                          checked={showAllPlcsIo}
-                          onChange={(e) => setShowAllPlcsIo(e.target.checked)}
-                        />
-                        <span>รวมทุก PLC</span>
-                      </label>
-                    )}
-                  </div>
-                </div>
-
-                {mappingViewMode === 'wiring' ? (
-                  <PlcWiringBoard
-                    activePlc={activePlc}
-                    activeTest={activeTest}
-                    inputMappings={inputMappings}
-                    outputMappings={outputMappings}
-                    snapshot={snapshot}
-                    plcLiveValues={plcLiveMap}
-                    plcPollOn={plcPollOn}
-                    plcReadMeta={plcReadMeta}
-                    onTestBridge={handleTestBridge}
-                    onReadPlc={readMappedPlcValues}
-                    onTogglePoll={() => setPlcPollOn((v) => !v)}
-                    onUpdateMapping={handleUpdateIo}
-                    onForceDigital={(item) => {
-                      const cur = Number(plcLiveMap[item.plcAddress] ?? 0);
-                      forceMappedPlcValue(item.plcAddress, cur ? 0 : 1);
-                    }}
-                    onForceAnalog={(item, val) => forceMappedPlcValue(item.plcAddress, val)}
-                  />
-                ) : (
-                  <div className="plc-io-columns">
-                    {renderIoTable(inputMappings, 'INPUT')}
-                    {renderIoTable(outputMappings, 'OUTPUT')}
-                  </div>
-                )}
-              </>
+              <PlcWiringBoard
+                activePlc={activePlc}
+                activeTest={activeTest}
+                inputMappings={inputMappings}
+                outputMappings={outputMappings}
+                snapshot={snapshot}
+                plcLiveValues={plcLiveMap}
+                plcPollOn={plcPollOn}
+                plcReadMeta={plcReadMeta}
+                onTestBridge={handleTestBridge}
+                onReadPlc={readMappedPlcValues}
+                onTogglePoll={() => setPlcPollOn((v) => !v)}
+                onUpdateMapping={handleUpdateIo}
+                onForceDigital={(item) => {
+                  const cur = Number(plcLiveMap[item.plcAddress] ?? 0);
+                  forceMappedPlcValue(item.plcAddress, cur ? 0 : 1);
+                }}
+                onForceAnalog={(item, val) => forceMappedPlcValue(item.plcAddress, val)}
+              />
             )}
           </main>
         </div>
