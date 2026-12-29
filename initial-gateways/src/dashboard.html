@@ -421,7 +421,7 @@
       color: #ffffff; border-radius: 16px; padding: 12px 16px;
       display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0;
       box-shadow: 0 8px 24px rgba(27, 143, 245, 0.24);
-      overflow: hidden;
+      position: relative; z-index: 20;
     }
     .splc-rack-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
     .splc-rack-info { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
@@ -478,12 +478,42 @@
       background: linear-gradient(135deg, #f43f5e, #be123c); color: #ffffff;
       box-shadow: 0 3px 10px rgba(225, 29, 72, 0.42);
     }
-    .splc-model-sel {
-      height: 26px; padding: 0 8px; border-radius: 8px;
-      border: 1px solid rgba(255,255,255,0.32); background: rgba(255,255,255,0.18);
-      color: #ffffff; font-size: 11.5px; font-weight: 800; cursor: pointer; outline: none;
+    /* Sleek Custom CPU Model Dropdown */
+    .splc-dd { position: relative; display: inline-block; }
+    .splc-dd-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 27px; padding: 0 10px; border-radius: 9px;
+      border: 1px solid rgba(255,255,255,0.34); background: rgba(255,255,255,0.18);
+      backdrop-filter: blur(8px); color: #ffffff; font-size: 11.5px; font-weight: 800;
+      cursor: pointer; transition: all 0.15s; white-space: nowrap;
     }
-    .splc-model-sel option { color: #0f2d5c; background: #ffffff; font-weight: 700; }
+    .splc-dd-btn:hover { background: rgba(255,255,255,0.28); }
+    .splc-dd-btn svg { width: 12px; height: 12px; transition: transform 0.18s; }
+    .splc-dd.open .splc-dd-btn svg { transform: rotate(180deg); }
+    .splc-dd-menu {
+      position: absolute; top: calc(100% + 6px); left: 0; z-index: 90;
+      width: 235px; padding: 6px; border-radius: 14px;
+      background: #ffffff; border: 1px solid #dbe5f3;
+      box-shadow: 0 16px 38px rgba(15, 45, 92, 0.22);
+      display: none; flex-direction: column; gap: 2px;
+      animation: fadeSlideIn 0.14s ease-out;
+    }
+    .splc-dd.open .splc-dd-menu { display: flex; }
+    .splc-dd-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border-radius: 10px; border: none; background: transparent;
+      color: var(--navy); font-size: 12px; font-weight: 800; cursor: pointer; text-align: left;
+      transition: background 0.12s;
+    }
+    .splc-dd-item:hover { background: #eff6ff; color: var(--blue-deep); }
+    .splc-dd-item.active { background: #eff6ff; color: var(--blue-deep); }
+    .splc-dd-sub { font-size: 10px; font-weight: 700; color: #64748b; background: #f1f5f9; padding: 2px 7px; border-radius: 999px; }
+    .splc-dd-item.active .splc-dd-sub { background: #dbeafe; color: #1d4ed8; }
+    .author-link {
+      color: var(--blue-deep); text-decoration: none; font-weight: 800; cursor: pointer;
+      transition: color 0.14s;
+    }
+    .author-link:hover { color: var(--orange-deep); text-decoration: underline; }
     .splc-presets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 9px; }
     .splc-preset {
       padding: 4px 10px; border-radius: 999px; border: 1px solid #dbeafe; background: #eff6ff;
@@ -757,12 +787,12 @@
       <div class="splash-logo-box"><img src="/logo.png" alt="Initial Gateways" /></div>
     </div>
     <div class="splash-title">Initial <span>Gateways</span></div>
-    <div class="splash-sub">Industrial Multi-PLC &amp; SoftPLC Runtime · v.1.8.0</div>
+    <div class="splash-sub">Industrial Multi-PLC &amp; SoftPLC Runtime · v.1.8.1</div>
     <div class="splash-bar-wrap">
       <div class="splash-bar-track"><div class="splash-bar-fill" id="splashFill"></div></div>
       <div class="splash-status" id="splashStatus">กำลังเริ่มต้น Native Rust Engine...</div>
     </div>
-    <div class="splash-credit">พัฒนาโดย ธนภูมิ แดงประดับ · Initial WCS Automation</div>
+    <div class="splash-credit">พัฒนาโดย ธนภูมิ แดงประดับ</div>
   </div>
 
   <div class="app">
@@ -977,14 +1007,20 @@
               <button class="splc-back-btn" onclick="closeSoftPlcModel()">← ทุกรุ่น</button>
               <div class="splc-rack-info">
                 <div class="splc-addr-row">
-                  <select class="splc-model-sel" id="spModelSel" onchange="changeSoftPlcModel(this.value)" title="เลือกรุ่น CPU Mitsubishi SoftPLC">
-                    <option value="FX5U">FX5U (iQ-F)</option>
-                    <option value="FX5UC">FX5UC (iQ-F)</option>
-                    <option value="FX3U">FX3U (MELSEC-F)</option>
-                    <option value="R04CPU">R04CPU (iQ-R)</option>
-                    <option value="R08CPU">R08CPU (iQ-R)</option>
-                    <option value="Q03UDECPU">Q03UDECPU (Q)</option>
-                  </select>
+                  <div class="splc-dd" id="spModelDd">
+                    <button type="button" class="splc-dd-btn" onclick="toggleModelDropdown(event)">
+                      <span id="spModelLabel">FX5U</span>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                    </button>
+                    <div class="splc-dd-menu" id="spModelMenu">
+                      <button type="button" class="splc-dd-item active" data-m="FX5U" onclick="pickSoftPlcModel('FX5U')"><span>FX5U</span><span class="splc-dd-sub">iQ-F · Octal</span></button>
+                      <button type="button" class="splc-dd-item" data-m="FX5UC" onclick="pickSoftPlcModel('FX5UC')"><span>FX5UC</span><span class="splc-dd-sub">iQ-F · Octal</span></button>
+                      <button type="button" class="splc-dd-item" data-m="FX3U" onclick="pickSoftPlcModel('FX3U')"><span>FX3U</span><span class="splc-dd-sub">MELSEC-F · Octal</span></button>
+                      <button type="button" class="splc-dd-item" data-m="R04CPU" onclick="pickSoftPlcModel('R04CPU')"><span>R04CPU</span><span class="splc-dd-sub">iQ-R · Hex</span></button>
+                      <button type="button" class="splc-dd-item" data-m="R08CPU" onclick="pickSoftPlcModel('R08CPU')"><span>R08CPU</span><span class="splc-dd-sub">iQ-R · Hex</span></button>
+                      <button type="button" class="splc-dd-item" data-m="Q03UDECPU" onclick="pickSoftPlcModel('Q03UDECPU')"><span>Q03UDECPU</span><span class="splc-dd-sub">MELSEC-Q · Hex</span></button>
+                    </div>
+                  </div>
                   <div class="splc-addr-big" id="spBannerAddr">127.0.0.10:5010</div>
                   <span class="splc-state-pill run" id="spStatePill">● RUNNING · ปกติ</span>
                 </div>
@@ -1471,10 +1507,10 @@
 
       <footer class="footbar">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span>Initial Gateways <strong id="footVer">v.1.8.0</strong> · Multi-PLC + FX5U SoftPLC</span>
+          <span>Initial Gateways <strong id="footVer">v.1.8.1</strong> · Multi-PLC + FX5U SoftPLC</span>
           <button class="upd-foot-btn" id="btnCheckUpd" onclick="checkForUpdates(true)">เช็คอัปเดต</button>
         </div>
-        <span>พัฒนาโดย ธนภูมิ แดงประดับ · Initial WCS Automation</span>
+        <span>พัฒนาโดย <a class="author-link" href="https://keexlab-th.github.io/" onclick="openExternalUrl(event, 'https://keexlab-th.github.io/')">ธนภูมิ แดงประดับ</a></span>
       </footer>
     </section>
   </div>
@@ -1960,8 +1996,11 @@
 
         const model = d.cpuModel || 'FX5U';
         const isHex = model.startsWith('R') || model.startsWith('Q');
-        const mSel = document.getElementById('spModelSel');
-        if (mSel && document.activeElement !== mSel) mSel.value = model;
+        const mLbl = document.getElementById('spModelLabel');
+        if (mLbl) mLbl.textContent = model;
+        document.querySelectorAll('#spModelMenu .splc-dd-item').forEach(el => {
+          el.classList.toggle('active', el.dataset.m === model);
+        });
         if (document.getElementById('spDetailView')?.style.display !== 'none') {
           document.getElementById('viewTitle').textContent = `SoftPLC · Mitsubishi ${model} (SLMP 3E)`;
         }
@@ -2087,8 +2126,23 @@
       }
       softPlcCpu({ cpuRun: !!run });
     }
-    function changeSoftPlcModel(model) {
+    function toggleModelDropdown(e) {
+      e.stopPropagation();
+      document.getElementById('spModelDd')?.classList.toggle('open');
+    }
+    function pickSoftPlcModel(model) {
+      document.getElementById('spModelDd')?.classList.remove('open');
       softPlcCpu({ cpuModel: model });
+    }
+    document.addEventListener('click', () => {
+      document.getElementById('spModelDd')?.classList.remove('open');
+    });
+    function openExternalUrl(e, url) {
+      e.preventDefault();
+      fetch('/api/open-url', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      }).catch(() => {});
     }
 
     async function toggleMxBridge() {

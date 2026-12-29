@@ -1168,6 +1168,17 @@ fn handle_client(
                 format!("{{\"ok\":false,\"msg\":\"{}\"}}", json_escape(&e))
             }
         }
+    } else if path == "/api/open-url" {
+        let url = json_str(body, "url").unwrap_or_default();
+        if url.starts_with("https://keexlab-th.github.io") || url.starts_with("https://initial-wcs.vercel.app") {
+            let _ = Command::new("cmd")
+                .args(["/C", "start", "", &url])
+                .creation_flags(CREATE_NO_WINDOW)
+                .spawn();
+            "{\"ok\":true}".to_string()
+        } else {
+            "{\"ok\":false,\"msg\":\"URL not allowed\"}".to_string()
+        }
     } else if path == "/api/update/check" {
         check_for_update()
     } else if path == "/api/update/install" {
