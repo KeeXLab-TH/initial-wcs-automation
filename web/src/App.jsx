@@ -23,6 +23,7 @@ import {
   onAuthStateChanged,
   signOut,
   syncUserProfile,
+  subscribeUserProfile,
   isProfileExpired,
   purgeUserAccount,
   fetchAllProjects,
@@ -163,7 +164,7 @@ export default function App() {
         if (prof?.expiredDeleted) {
           setAuthUser(null);
           setUserProfile(null);
-          setAuthNotice('บัญชีของคุณหมดอายุการใช้งานแล้ว และถูกลบออกจากระบบโดยอัตโนมัติ');
+          setAuthNotice('บัญชีของคุณหมดอายุการใช้งานแล้ว กรุณาติดต่อผู้ดูแลระบบเพื่อต่ออายุ');
         } else {
           setAuthUser(u);
           setUserProfile(prof);
@@ -178,23 +179,62 @@ export default function App() {
     return () => unsub();
   }, []);
 
-  // Periodic live expiration check every 60s while user is signed in
+  // Real-time Firestore profile watch + 15s countdown check:
+  // If Admin force-expires the account OR the timer runs out, kick to /login immediately with notice!
   useEffect(() => {
-    if (!authUser || !userProfile || userProfile.role === 'admin' || !userProfile.expiresAtMs) return;
-    const id = setInterval(async () => {
-      if (isProfileExpired(userProfile)) {
-        await purgeUserAccount(
-          authUser.uid,
-          userProfile.usernameLower || userProfile.username,
-          true
-        );
-        setAuthUser(null);
-        setUserProfile(null);
-        setAuthNotice('บัญชีของคุณหมดอายุการใช้งานแล้ว และถูกลบออกจากระบบโดยอัตโนมัติ');
+    if (!authUser?.uid) return;
+    const uid = authUser.uid;
+    let kicked = false;
+
+    const kickExpiredNow = async () => {
+      if (kicked) return;
+      kicked = true;
+      setAdminModalOpen(false);
+      setPlcModalOpen(false);
+      setGuideModalOpen(false);
+      setSpotlightOpen(false);
+      setWelcomeOpen(false);
+      setActiveProject(null);
+      routeRestoredRef.current = false;
+      try {
+        sessionStorage.removeItem('initial_wcs_welcomed_uid');
+      } catch {
+        // ignore
       }
-    }, 60000);
-    return () => clearInterval(id);
-  }, [authUser, userProfile]);
+      await setUserOffline(uid);
+      beaconWebDeviceOffline();
+      setAuthNotice('บัญชีของคุณหมดอายุการใช้งานแล้ว กรุณาติดต่อผู้ดูแลระบบเพื่อต่ออายุ');
+      setAuthUser(null);
+      setUserProfile(null);
+      navigateTo({ page: 'login' }, { replace: true });
+      await signOut(auth).catch(() => {});
+    };
+
+    const unsub = subscribeUserProfile(uid, (liveProf) => {
+      if (!liveProf) {
+        kickExpiredNow();
+        return;
+      }
+      setUserProfile(liveProf);
+      if (isProfileExpired(liveProf)) {
+        kickExpiredNow();
+      }
+    });
+
+    const id = setInterval(() => {
+      setUserProfile((cur) => {
+        if (cur && isProfileExpired(cur)) {
+          kickExpiredNow();
+        }
+        return cur;
+      });
+    }, 15000);
+
+    return () => {
+      unsub?.();
+      clearInterval(id);
+    };
+  }, [authUser?.uid]);
 
   const handleLogout = async () => {
     const uid = authUser?.uid;

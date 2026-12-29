@@ -22,6 +22,7 @@ import {
 import {
   EXPIRY_OPTIONS,
   formatRemainingTime,
+  isProfileExpired,
   fetchAllUsers,
   subscribeAllUsers,
   isUserOnline,
@@ -248,7 +249,11 @@ export default function AdminConsoleModal({
     try {
       const patch = await updateUserExpiry(uid, optionId);
       setUsers((prev) => prev.map((u) => (u.uid === uid ? { ...u, ...patch } : u)));
-      flashToast(`ตั้งอายุใช้งานเป็น ${patch.expiryLabel} แล้ว`);
+      if (optionId === 'expire_now') {
+        flashToast('บังคับหมดอายุทันทีแล้ว — ระบบจะเด้งผู้ใช้ออกไปหน้า Login ทันที');
+      } else {
+        flashToast(`ตั้งอายุใช้งานเป็น ${patch.expiryLabel} แล้ว`);
+      }
     } catch (err) {
       setErrMsg(err?.message || 'ตั้งอายุใช้งานไม่สำเร็จ');
     }
@@ -600,19 +605,22 @@ export default function AdminConsoleModal({
                               ) : (
                                 <div className="admin-exp-cell">
                                   <select
-                                    className="admin-exp-select"
-                                    value={u.expiryPreset || 'never'}
+                                    className={`admin-exp-select ${isProfileExpired(u, nowMs) ? 'is-expired' : ''}`}
+                                    value={isProfileExpired(u, nowMs) ? 'expire_now' : (u.expiryPreset || 'never')}
                                     onChange={(e) => handleChangeExpiry(u.uid, e.target.value)}
-                                    title="เปลี่ยนหรือต่ออายุการใช้งาน"
+                                    title="เปลี่ยนอายุ หรือเลือก 'หมดอายุทันที' เพื่อเด้งผู้ใช้ออก"
                                   >
                                     {EXPIRY_OPTIONS.map((o) => (
                                       <option key={o.id} value={o.id}>
                                         {o.label}
                                       </option>
                                     ))}
+                                    <option value="expire_now">⛔ หมดอายุทันที</option>
                                   </select>
-                                  <span className="admin-exp-rem">
-                                    {formatRemainingTime(u.expiresAtMs)}
+                                  <span
+                                    className={`admin-exp-rem ${isProfileExpired(u, nowMs) ? 'expired' : ''}`}
+                                  >
+                                    {formatRemainingTime(u.expiresAtMs, nowMs, u.status)}
                                   </span>
                                 </div>
                               )}
@@ -626,6 +634,15 @@ export default function AdminConsoleModal({
                                 >
                                   <Check size={13} />
                                   <span>อนุมัติ</span>
+                                </button>
+                              ) : isProfileExpired(u, nowMs) ? (
+                                <button
+                                  type="button"
+                                  className="admin-status-pill expired"
+                                  onClick={() => handleChangeExpiry(u.uid, '30d')}
+                                  title="คลิกเพื่อต่ออายุ 30 วันและเปิดใช้งานใหม่"
+                                >
+                                  หมดอายุแล้ว
                                 </button>
                               ) : (
                                 <button

@@ -11680,3 +11680,23 @@ textarea {
     justify-content: center;
   }
 }
+
+/* ===== Admin Expired Account Badges & Select States ===== */
+.admin-exp-select.is-expired {
+  border-color: #fca5a5 !important;
+  background: #fef2f2 !important;
+  color: #dc2626 !important;
+  font-weight: 700;
+}
+.admin-exp-rem.expired {
+  color: #dc2626 !important;
+  font-weight: 700;
+}
+.admin-status-pill.expired {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+.admin-status-pill.expired:hover {
+  background: #fee2e2;
+}

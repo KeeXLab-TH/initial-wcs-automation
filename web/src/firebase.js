@@ -145,6 +145,10 @@ export async function resolveLoginEmail(identifier) {
 
 // Supported account expiration durations selectable by Admin
 export const EXPIRY_OPTIONS = [
+  { id: '1h', label: '1 ชม.', hours: 1 },
+  { id: '3h', label: '3 ชม.', hours: 3 },
+  { id: '6h', label: '6 ชม.', hours: 6 },
+  { id: '12h', label: '12 ชม.', hours: 12 },
   { id: '1d', label: '1 วัน', days: 1 },
   { id: '3d', label: '3 วัน', days: 3 },
   { id: '7d', label: '7 วัน', days: 7 },
@@ -163,6 +167,9 @@ export function computeExpiryDateMs(optionId) {
   const opt = EXPIRY_OPTIONS.find((o) => o.id === optionId);
   if (!opt || opt.never) return null;
   const now = new Date();
+  if (opt.hours) {
+    return now.getTime() + opt.hours * 60 * 60 * 1000;
+  }
   if (opt.days) {
     now.setDate(now.getDate() + opt.days);
   } else if (opt.months) {
@@ -171,22 +178,24 @@ export function computeExpiryDateMs(optionId) {
   return now.getTime();
 }
 
-export function isProfileExpired(profile) {
+export function isProfileExpired(profile, nowMs = Date.now()) {
   if (!profile || profile.role === 'admin') return false;
+  if (profile.status === 'expired') return true;
   if (!profile.expiresAtMs) return false;
-  return Date.now() >= Number(profile.expiresAtMs);
+  return nowMs >= Number(profile.expiresAtMs);
 }
 
-export function formatRemainingTime(expiresAtMs) {
+export function formatRemainingTime(expiresAtMs, nowMs = Date.now(), status = '') {
+  if (status === 'expired') return 'หมดอายุแล้ว';
   if (!expiresAtMs) return 'ไม่หมดอายุ';
-  const diff = Number(expiresAtMs) - Date.now();
+  const diff = Number(expiresAtMs) - nowMs;
   if (diff <= 0) return 'หมดอายุแล้ว';
   const totalHours = Math.floor(diff / (1000 * 60 * 60));
   const days = Math.floor(totalHours / 24);
   const hours = totalHours % 24;
-  if (days >= 1) return `เหลือ ${days} วัน ${hours} ชม.`;
+  if (days >= 1) return `เหลือ ${days} วัน ${hours} ชม. (${totalHours} ชม.)`;
   const mins = Math.max(1, Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60)));
-  return totalHours > 0 ? `เหลือ ${totalHours} ชม. ${mins} น.` : `เหลือ ${mins} นาที`;
+  return totalHours > 0 ? `เหลือ ${totalHours} ชม. ${mins} นาที` : `เหลือ ${mins} นาที`;
 }
 
 // Delete a user's Firestore doc + username reservation (+ Auth user if it's the currently signed-in user)
@@ -228,17 +237,59 @@ export async function approveUserWithExpiry(uid, expiryOptionId = '30d') {
   return { status: 'active', expiryPreset: opt.id, expiryLabel: opt.label, expiresAtMs };
 }
 
-// Update expiration duration for an existing user
-export async function updateUserExpiry(uid, expiryOptionId) {
-  const opt = EXPIRY_OPTIONS.find((o) => o.id === expiryOptionId) || EXPIRY_OPTIONS[11];
-  const expiresAtMs = computeExpiryDateMs(opt.id);
+// Force-expire a user immediately (kicks them to /login in real-time via onSnapshot!)
+export async function forceExpireUser(uid) {
+  const expiredMs = Date.now() - 1000;
+  const patch = {
+    status: 'expired',
+    expiryPreset: 'expired',
+    expiryLabel: 'หมดอายุแล้ว',
+    expiresAtMs: expiredMs,
+    isOnline: false,
+  };
   await updateDoc(doc(db, 'users', uid), {
-    expiryPreset: opt.id,
-    expiryLabel: opt.label,
-    expiresAtMs: expiresAtMs,
+    ...patch,
     updatedAt: serverTimestamp(),
   });
-  return { expiryPreset: opt.id, expiryLabel: opt.label, expiresAtMs };
+  return patch;
+}
+
+// Update expiration duration for an existing user (supports 'expire_now' for immediate kick!)
+export async function updateUserExpiry(uid, expiryOptionId) {
+  if (expiryOptionId === 'expire_now') {
+    return forceExpireUser(uid);
+  }
+  const opt =
+    EXPIRY_OPTIONS.find((o) => o.id === expiryOptionId) ||
+    EXPIRY_OPTIONS[EXPIRY_OPTIONS.length - 1];
+  const expiresAtMs = computeExpiryDateMs(opt.id);
+  const patch = {
+    status: 'active',
+    expiryPreset: opt.id,
+    expiryLabel: opt.label,
+    expiresAtMs,
+  };
+  await updateDoc(doc(db, 'users', uid), {
+    ...patch,
+    updatedAt: serverTimestamp(),
+  });
+  return patch;
+}
+
+// Subscribe to the currently signed-in user's own profile in real-time (instant force-expire kick!)
+export function subscribeUserProfile(uid, onUpdate) {
+  if (!uid) return () => {};
+  return onSnapshot(
+    doc(db, 'users', uid),
+    (snap) => {
+      if (!snap.exists()) {
+        onUpdate?.(null);
+      } else {
+        onUpdate?.({ uid: snap.id, ...snap.data() });
+      }
+    },
+    () => {}
+  );
 }
 
 // Registration lock prevents `onAuthStateChanged` from racing ahead of `syncUserProfile(..., { isRegister: true })`
@@ -302,9 +353,9 @@ export async function syncUserProfile(user, extra = {}) {
       const existing = snap.data();
       const profile = { uid: user.uid, ...existing };
 
-      // Check expiration immediately! If expired -> delete account & sign out!
+      // Check expiration immediately! If expired -> sign out & notify!
       if (isProfileExpired(profile)) {
-        await purgeUserAccount(user.uid, profile.usernameLower || profile.username, true);
+        await signOut(auth).catch(() => {});
         return { expiredDeleted: true };
       }
 
@@ -440,23 +491,12 @@ export function subscribeAllUsers(onUpdate, onError) {
   );
 }
 
-// ===== Firestore Users CRUD (auto-purges expired non-admin accounts on fetch!) =====
+// ===== Firestore Users CRUD =====
 export async function fetchAllUsers() {
   const q = query(collection(db, 'users'), orderBy('createdAt', 'desc'));
   const snap = await getDocs(q);
-  const activeList = [];
-  let purgedCount = 0;
-
-  for (const d of snap.docs) {
-    const u = { uid: d.id, ...d.data() };
-    if (isProfileExpired(u)) {
-      await purgeUserAccount(u.uid, u.usernameLower || u.username, false);
-      purgedCount++;
-    } else {
-      activeList.push(u);
-    }
-  }
-  return { users: activeList, purgedCount };
+  const users = snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+  return { users, purgedCount: 0 };
 }
 
 export async function updateUserProfile(uid, patch) {
