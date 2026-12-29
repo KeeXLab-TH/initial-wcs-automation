@@ -843,6 +843,22 @@ impl AutomationSimulator {
                     let prev_x = p.x;
                     p.x -= belt_vel * dt;
 
+                    // Realistic Stacking Magazine Ejector Pusher collision:
+                    // While the ejector pusher plate is extended into the belt corridor (mag_pusher_pos > 0.25),
+                    // workpieces CANNOT clip through it from either direction and must wait for it to retract!
+                    const MAG_LEFT_STOP_X: f32 = MAG_X + 0.042;  // Separator (+X) side of pusher plate
+                    const MAG_RIGHT_STOP_X: f32 = MAG_X - 0.042; // Exit (-X) side of pusher plate
+                    if self.mag_pusher_pos > 0.25 {
+                        if prev_x >= MAG_LEFT_STOP_X - 0.004 && p.x < MAG_LEFT_STOP_X {
+                            p.x = MAG_LEFT_STOP_X;
+                        } else if prev_x <= MAG_RIGHT_STOP_X + 0.004 && p.x > MAG_RIGHT_STOP_X {
+                            p.x = MAG_RIGHT_STOP_X;
+                        } else if prev_x < MAG_LEFT_STOP_X - 0.004 && prev_x > MAG_RIGHT_STOP_X + 0.004 {
+                            // Cup currently inside magazine discharge slot waits until pusher rod retracts
+                            p.x = prev_x;
+                        }
+                    }
+
                     // Realistic Festo Rotary Separator contact physics (stays ON the belt, never flings off, never clips!):
                     // - Resting wing (gate_pos = 0.0): blocks belt at X = -0.062
                     // - Rotated wing (gate_pos = 1.0): sweeps cup gently to X = -0.036 (still fully on the blue belt!)
