@@ -1012,11 +1012,12 @@ fn handle_client(
     } else if path == "/api/softplc/state" {
         let s = splc.state.lock().unwrap();
         let env = splc.env.lock().unwrap().clone();
-        let x_bits: Vec<String> = (0..8).map(|i| if s.get_bit(0x9C, i) { "1" } else { "0" }.to_string()).collect();
-        let y_bits: Vec<String> = (0..8).map(|i| if s.get_bit(0x9D, i) { "1" } else { "0" }.to_string()).collect();
+        let x_bits: Vec<String> = (0..16).map(|i| if s.get_bit(0x9C, i) { "1" } else { "0" }.to_string()).collect();
+        let y_bits: Vec<String> = (0..16).map(|i| if s.get_bit(0x9D, i) { "1" } else { "0" }.to_string()).collect();
         format!(
-            "{{\"ok\":true,\"cpuRun\":{},\"autoDemoProg\":{},\"bindIp\":\"{}\",\"bindPort\":{},\"slmpRunning\":{},\"modbusRunning\":{},\"activeClients\":{},\"totalPackets\":{},\"scanCount\":{},\"x\":[{}],\"y\":[{}],\"d\":{{\"D0\":{},\"D100\":{},\"D200\":{}}},\"mx\":{{\"active\":{},\"connected\":{},\"station\":{},\"syncCount\":{},\"msg\":\"{}\"}},\"env\":{{\"gxWorks3\":{},\"gxSim3Running\":{},\"mxComponent\":{},\"mxProgId\":\"{}\"}}}}",
+            "{{\"ok\":true,\"cpuRun\":{},\"cpuModel\":\"{}\",\"autoDemoProg\":{},\"bindIp\":\"{}\",\"bindPort\":{},\"slmpRunning\":{},\"modbusRunning\":{},\"activeClients\":{},\"totalPackets\":{},\"scanCount\":{},\"x\":[{}],\"y\":[{}],\"d\":{{\"D0\":{},\"D100\":{},\"D200\":{}}},\"mx\":{{\"active\":{},\"connected\":{},\"station\":{},\"syncCount\":{},\"msg\":\"{}\"}},\"env\":{{\"gxWorks3\":{},\"gxSim3Running\":{},\"mxComponent\":{},\"mxProgId\":\"{}\"}}}}",
             s.cpu_run,
+            json_escape(&s.cpu_model),
             s.auto_demo_prog,
             json_escape(&s.bind_ip),
             s.bind_port,
@@ -1080,6 +1081,15 @@ fn handle_client(
                 };
                 if let Ok(mut st) = stats.lock() {
                     st.push_log(true, format!("[SoftPLC] CPU → {}", if r { "RUN" } else { "STOP" }), None);
+                }
+            }
+            if let Some(m) = json_str(body, "cpuModel") {
+                if !m.trim().is_empty() {
+                    s.cpu_model = m.trim().to_string();
+                    msg = format!("เปลี่ยนรุ่น SoftPLC เป็น {} แล้ว ✅", s.cpu_model);
+                    if let Ok(mut st) = stats.lock() {
+                        st.push_log(true, format!("[SoftPLC] เปลี่ยนรุ่น CPU → {}", s.cpu_model), None);
+                    }
                 }
             }
             if let Some(d) = json_bool(body, "autoDemoProg") {

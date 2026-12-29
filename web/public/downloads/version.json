@@ -1,7 +1,7 @@
 {
-  "version": "1.7.1",
-  "fileName": "Initial Gateways v.1.7.1.exe",
+  "version": "1.8.0",
+  "fileName": "Initial Gateways v.1.8.0.exe",
   "releasedAt": "2026-12-29",
   "downloadUrl": "https://initial-wcs.vercel.app/downloads/Initial_Gateways.exe",
-  "notes": "แก้ไขกรอบไอคอนบนการ์ด KPI ให้กลับมากลมมนสมดุลสวยงาม (44x44px) พร้อมอัปเกรดไอคอน CPU PLC"
+  "notes": "อัปเกรดหน้า SoftPLC: ปุ่ม START/STOP แบบ Industrial Rocker Switch, เลือกรุ่น CPU Mitsubishi ได้ (FX5U / FX5UC / FX3U / R04CPU / R08CPU / Q03UDECPU) และขยายมอนิเตอร์ I/O สดเป็น 16 Input (X) + 16 Output (Y) พร้อมไฟ LED ในแต่ละบิต"
 }

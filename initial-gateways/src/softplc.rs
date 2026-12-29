@@ -23,6 +23,7 @@ pub struct SoftPlcState {
     pub bits: HashMap<(u8, u32), bool>,
     pub words: HashMap<(u8, u32), i16>,
     pub cpu_run: bool,
+    pub cpu_model: String,
     pub auto_demo_prog: bool,
     pub bind_ip: String,
     pub bind_port: u16,
@@ -52,6 +53,7 @@ impl SoftPlcState {
             bits: HashMap::new(),
             words,
             cpu_run: true,
+            cpu_model: "FX5U".to_string(),
             auto_demo_prog: false,
             bind_ip: "127.0.0.10".to_string(),
             bind_port: 5010,
@@ -423,21 +425,22 @@ try {{
   }}
   [Console]::Out.WriteLine('READY')
   [Console]::Out.Flush()
-  $prevX = @(-1,-1,-1,-1,-1,-1,-1,-1)
+  $prevX = @(-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1)
   $prevD100 = -999999
   while (($line = [Console]::In.ReadLine()) -ne $null) {{
     if ($line -eq 'QUIT') {{ break }}
     $parts = $line.Split('|')
     $ins = $parts[0].Split(',')
-    if ($ins.Length -ge 9) {{
-      for ($i = 0; $i -lt 8; $i++) {{
+    if ($ins.Length -ge 17) {{
+      for ($i = 0; $i -lt 16; $i++) {{
         $v = [int]$ins[$i]
         if ($v -ne $prevX[$i]) {{
-          $plc.SetDevice(('X' + $i), $v) | Out-Null
+          $xName = if ($i -lt 8) {{ 'X' + $i }} else {{ 'X1' + ($i - 8) }}
+          $plc.SetDevice($xName, $v) | Out-Null
           $prevX[$i] = $v
         }}
       }}
-      $d100 = [int]$ins[8]
+      $d100 = [int]$ins[16]
       if ($d100 -ne $prevD100) {{
         $plc.SetDevice('D100', $d100) | Out-Null
         $prevD100 = $d100
@@ -453,7 +456,7 @@ try {{
     }}
     $outs = New-Object System.Collections.Generic.List[string]
     $vyPack = 0
-    $rcY = $plc.GetDevice('K2Y0', [ref]$vyPack)
+    $rcY = $plc.GetDevice('K4Y0', [ref]$vyPack)
     if ($rcY -ne 0) {{
       [Console]::Out.WriteLine(('ERR:GX Simulator3 ตัดการเชื่อมต่อ (0x{{0:X8}})' -f $rcY))
       [Console]::Out.Flush()
@@ -543,8 +546,8 @@ try {{
             while !flag_clone.load(Ordering::Relaxed) {
                 let (x_str, extra_str, dyn_specs, dyn_str) = {
                     if let Ok(mut s) = st_clone.lock() {
-                        let mut xs = Vec::with_capacity(9);
-                        for i in 0..8 {
+                        let mut xs = Vec::with_capacity(17);
+                        for i in 0..16 {
                             xs.push(if s.get_bit(0x9C, i) { "1" } else { "0" }.to_string());
                         }
                         xs.push(s.get_word(0xA8, 100).to_string());
@@ -601,7 +604,7 @@ try {{
                             if vals.len() >= 3 {
                                 if let Ok(mut s) = st_clone.lock() {
                                     let y_pack = vals[0] as u16;
-                                    for i in 0..8 {
+                                    for i in 0..16 {
                                         s.set_bit(0x9D, i as u32, ((y_pack >> i) & 1) != 0);
                                     }
                                     s.set_word(0xA8, 200, vals[1] as i16);
@@ -751,10 +754,18 @@ fn handle_slmp_client(mut stream: TcpStream, state: SharedSoftPlc, stop_flag: Ar
         if let Ok(mut s) = state.lock() {
             s.total_packets += 1;
             match cmd {
-                // 0x0101: Read CPU Type Name (used by FactoryTalk Optix / SCADA MELSEC drivers on handshake)
+                // 0x0101: Read CPU Type Name (responds with currently selected Mitsubishi model!)
                 0x0101 => {
-                    resp_data.extend_from_slice(b"FX5U-32MT/ES    "); // 16 ASCII bytes
-                    resp_data.extend_from_slice(&0x4A01u16.to_le_bytes()); // FX5U model code
+                    let (label, code): (&[u8; 16], u16) = match s.cpu_model.as_str() {
+                        "FX5UC" => (b"FX5UC-32MT/D    ", 0x4A02),
+                        "FX3U" => (b"FX3U-32MT/ES    ", 0x0206),
+                        "R04CPU" => (b"R04CPU          ", 0x4801),
+                        "R08CPU" => (b"R08CPU          ", 0x4802),
+                        "Q03UDECPU" => (b"Q03UDECPU       ", 0x0212),
+                        _ => (b"FX5U-32MT/ES    ", 0x4A01),
+                    };
+                    resp_data.extend_from_slice(label);
+                    resp_data.extend_from_slice(&code.to_le_bytes());
                 }
                 // 0x0619: Loopback Self-Test
                 0x0619 => {

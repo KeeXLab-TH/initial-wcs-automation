@@ -455,39 +455,35 @@
     .splc-state-pill.fault { background: rgba(244, 63, 94, 0.36); color: #ffe4e6; border-color: #fda4af; animation: pulse 1.1s infinite; }
     .splc-meta-sm { font-size: 11.5px; color: rgba(255, 255, 255, 0.84); margin-top: 2px; font-variant-numeric: tabular-nums; }
     .splc-rack-actions { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
-    /* Sleek Sliding START / STOP Switch */
-    .splc-slide {
-      position: relative; width: 106px; height: 34px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.34);
-      padding: 0; cursor: pointer; overflow: hidden; flex-shrink: 0;
-      background: linear-gradient(135deg, #ef4444, #be123c);
-      box-shadow: inset 0 2px 6px rgba(0,0,0,0.22), 0 4px 14px rgba(15, 45, 92, 0.25);
-      transition: background 0.24s ease, box-shadow 0.24s ease;
+    /* Sleek Industrial Segmented START / STOP Rocker Switch */
+    .splc-rocker {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 3px; border-radius: 11px;
+      background: rgba(10, 26, 56, 0.38); border: 1px solid rgba(255,255,255,0.22);
+      backdrop-filter: blur(8px); flex-shrink: 0;
     }
-    .splc-slide.on {
-      background: linear-gradient(135deg, #22c55e, #15803d);
-      box-shadow: inset 0 2px 6px rgba(0,0,0,0.16), 0 4px 16px rgba(34, 197, 94, 0.42);
+    .splc-rk-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      height: 28px; padding: 0 11px; border-radius: 8px; border: none;
+      background: transparent; color: rgba(255,255,255,0.72);
+      font-size: 11px; font-weight: 800; letter-spacing: 0.04em;
+      cursor: pointer; transition: all 0.16s ease; white-space: nowrap;
     }
-    .splc-slide-knob {
-      position: absolute; top: 3px; left: 3px; width: 25px; height: 25px; border-radius: 50%;
-      background: #ffffff; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.3);
-      transition: transform 0.24s cubic-bezier(0.34, 1.45, 0.64, 1);
-      display: grid; place-items: center;
+    .splc-rk-btn:hover { color: #ffffff; background: rgba(255,255,255,0.1); }
+    .splc-rk-btn.run-on {
+      background: linear-gradient(135deg, #22c55e, #16a34a); color: #ffffff;
+      box-shadow: 0 3px 10px rgba(22, 163, 74, 0.45);
     }
-    .splc-slide-knob::after {
-      content: ''; width: 8px; height: 8px; border-radius: 50%;
-      background: #ef4444; transition: background 0.2s;
+    .splc-rk-btn.stop-on {
+      background: linear-gradient(135deg, #f43f5e, #be123c); color: #ffffff;
+      box-shadow: 0 3px 10px rgba(225, 29, 72, 0.42);
     }
-    .splc-slide.on .splc-slide-knob { transform: translateX(72px); }
-    .splc-slide.on .splc-slide-knob::after { background: #16a34a; }
-    .splc-slide-txt {
-      position: absolute; inset: 0; display: flex; align-items: center;
-      font-size: 11px; font-weight: 800; letter-spacing: 0.06em; color: #ffffff;
-      pointer-events: none; user-select: none;
+    .splc-model-sel {
+      height: 26px; padding: 0 8px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.32); background: rgba(255,255,255,0.18);
+      color: #ffffff; font-size: 11.5px; font-weight: 800; cursor: pointer; outline: none;
     }
-    .splc-slide-txt.start { justify-content: flex-start; padding-left: 14px; opacity: 0; transition: opacity 0.18s; }
-    .splc-slide-txt.stop { justify-content: flex-end; padding-right: 14px; opacity: 1; transition: opacity 0.18s; }
-    .splc-slide.on .splc-slide-txt.start { opacity: 1; }
-    .splc-slide.on .splc-slide-txt.stop { opacity: 0; }
+    .splc-model-sel option { color: #0f2d5c; background: #ffffff; font-weight: 700; }
     .splc-presets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 9px; }
     .splc-preset {
       padding: 4px 10px; border-radius: 999px; border: 1px solid #dbeafe; background: #eff6ff;
@@ -592,17 +588,21 @@
       background: #eff6ff; color: var(--blue-deep); font-variant-numeric: tabular-nums;
     }
     .guide-io-addr.out { background: #fff7ed; color: #c2410c; }
-    .splc-io-strip { display: grid; grid-template-columns: 1fr 1fr 225px; gap: 12px; align-items: stretch; }
+    .splc-io-strip { display: grid; grid-template-columns: 1fr 1fr 188px; gap: 12px; align-items: stretch; }
     .splc-bit-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
     .splc-bit {
-      padding: 8px 3px; border-radius: 9px; border: 1px solid var(--border); background: #f8fbff;
+      padding: 5px 2px; border-radius: 8px; border: 1px solid #e2e8f0; background: #f8fafc;
       text-align: center; cursor: pointer; transition: background 0.05s, color 0.05s, border-color 0.05s;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
     }
-    .splc-bit:hover { border-color: var(--blue); }
-    .splc-bit.on-x { background: linear-gradient(135deg, #22c55e, #16a34a); border-color: transparent; color: #fff; box-shadow: 0 3px 10px rgba(22,163,74,0.26); }
-    .splc-bit.on-y { background: linear-gradient(135deg, #1b8ff5, #0e72d8); border-color: transparent; color: #fff; box-shadow: 0 3px 10px rgba(27,143,245,0.28); }
-    .splc-bit-a { font-size: 11px; font-weight: 800; }
-    .splc-bit-v { font-size: 9.5px; font-weight: 700; opacity: 0.85; }
+    .splc-bit:hover { border-color: var(--blue); background: #eff6ff; }
+    .splc-bit-led { width: 6px; height: 6px; border-radius: 50%; background: #cbd5e1; }
+    .splc-bit.on-x { background: linear-gradient(135deg, #22c55e, #16a34a); border-color: transparent; color: #fff; box-shadow: 0 3px 9px rgba(22,163,74,0.28); }
+    .splc-bit.on-x .splc-bit-led { background: #dcfce7; box-shadow: 0 0 6px #ffffff; }
+    .splc-bit.on-y { background: linear-gradient(135deg, #1b8ff5, #0e72d8); border-color: transparent; color: #fff; box-shadow: 0 3px 9px rgba(27,143,245,0.3); }
+    .splc-bit.on-y .splc-bit-led { background: #e0f2fe; box-shadow: 0 0 6px #ffffff; }
+    .splc-bit-a { font-size: 10.5px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .splc-bit-v { font-size: 9px; font-weight: 700; opacity: 0.78; line-height: 1; }
 
     /* Clean Console-Style Live Log Box */
     .log-card { flex: 1; min-height: 0; }
@@ -757,7 +757,7 @@
       <div class="splash-logo-box"><img src="/logo.png" alt="Initial Gateways" /></div>
     </div>
     <div class="splash-title">Initial <span>Gateways</span></div>
-    <div class="splash-sub">Industrial Multi-PLC &amp; SoftPLC Runtime · v.1.7.1</div>
+    <div class="splash-sub">Industrial Multi-PLC &amp; SoftPLC Runtime · v.1.8.0</div>
     <div class="splash-bar-wrap">
       <div class="splash-bar-track"><div class="splash-bar-fill" id="splashFill"></div></div>
       <div class="splash-status" id="splashStatus">กำลังเริ่มต้น Native Rust Engine...</div>
@@ -977,6 +977,14 @@
               <button class="splc-back-btn" onclick="closeSoftPlcModel()">← ทุกรุ่น</button>
               <div class="splc-rack-info">
                 <div class="splc-addr-row">
+                  <select class="splc-model-sel" id="spModelSel" onchange="changeSoftPlcModel(this.value)" title="เลือกรุ่น CPU Mitsubishi SoftPLC">
+                    <option value="FX5U">FX5U (iQ-F)</option>
+                    <option value="FX5UC">FX5UC (iQ-F)</option>
+                    <option value="FX3U">FX3U (MELSEC-F)</option>
+                    <option value="R04CPU">R04CPU (iQ-R)</option>
+                    <option value="R08CPU">R08CPU (iQ-R)</option>
+                    <option value="Q03UDECPU">Q03UDECPU (Q)</option>
+                  </select>
                   <div class="splc-addr-big" id="spBannerAddr">127.0.0.10:5010</div>
                   <span class="splc-state-pill run" id="spStatePill">● RUNNING · ปกติ</span>
                 </div>
@@ -993,11 +1001,10 @@
               </div>
             </div>
             <div class="splc-rack-actions">
-              <button type="button" class="splc-slide on" id="spRunToggle" onclick="toggleSoftPlcRun()" title="สลับ START / STOP SoftPLC CPU">
-                <span class="splc-slide-txt start">START</span>
-                <span class="splc-slide-txt stop">STOP</span>
-                <span class="splc-slide-knob"></span>
-              </button>
+              <div class="splc-rocker" role="group" aria-label="SoftPLC START STOP">
+                <button type="button" class="splc-rk-btn run-on" id="spBtnRun" onclick="setSoftPlcRun(true)">▶ START</button>
+                <button type="button" class="splc-rk-btn" id="spBtnStop" onclick="setSoftPlcRun(false)">■ STOP</button>
+              </div>
               <button class="btn btn-sm btn-orange" onclick="addSoftPlcToFleet()" title="เพิ่ม SoftPLC เข้า Fleet และซิงก์ไปเว็บ">+ ซิงก์เว็บ</button>
             </div>
           </div>
@@ -1069,26 +1076,24 @@
             </div>
           </div>
 
-          <div class="card" style="padding:12px 14px; flex-shrink:0;">
-            <div class="card-hd" style="margin-bottom:8px;">
+          <div class="card" style="padding:11px 14px; flex-shrink:0;">
+            <div class="card-hd" style="margin-bottom:7px;">
               <div class="card-title">มอนิเตอร์ I/O สดของ SoftPLC (คลิก Bit เพื่อ Force ได้ทันที)</div>
-              <span class="card-tag">X0–X7 · Y0–Y7 · D100 / D200</span>
+              <span class="card-tag" id="spIoRangeTag">16 Input (X0–X17) · 16 Output (Y0–Y17) · D100 / D200</span>
             </div>
             <div class="splc-io-strip">
               <div>
-                <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:5px;">Input Sensors (X0–X7)</div>
+                <div style="font-size:10.5px;font-weight:800;color:var(--muted);margin-bottom:4px;" id="spLblX">Input Sensors · 16 pts (X0–X17)</div>
                 <div class="splc-bit-grid" id="spGridX"></div>
               </div>
               <div>
-                <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:5px;">Output Coils (Y0–Y7)</div>
+                <div style="font-size:10.5px;font-weight:800;color:var(--muted);margin-bottom:4px;" id="spLblY">Output Coils · 16 pts (Y0–Y17)</div>
                 <div class="splc-bit-grid" id="spGridY"></div>
               </div>
-              <div style="display:flex;flex-direction:column;gap:6px;">
-                <div style="font-size:11px;font-weight:700;color:var(--muted);">Analog Data (0–4000)</div>
-                <div class="form-row">
-                  <div class="field"><label>D100 (Height)</label><input id="spD100" readonly style="height:31px;font-size:12px;" /></div>
-                  <div class="field"><label>D200 (Speed)</label><input id="spD200" value="2600" style="height:31px;font-size:12px;" onchange="softPlcWrite('D200', this.value)" /></div>
-                </div>
+              <div style="display:flex;flex-direction:column;gap:5px;justify-content:center;">
+                <div style="font-size:10.5px;font-weight:800;color:var(--muted);">Analog Data (0–4000)</div>
+                <div class="field"><label>D100 (Height Sensor)</label><input id="spD100" readonly style="height:29px;font-size:12px;" /></div>
+                <div class="field"><label>D200 (Belt Speed)</label><input id="spD200" value="2600" style="height:29px;font-size:12px;" onchange="softPlcWrite('D200', this.value)" /></div>
               </div>
             </div>
           </div>
@@ -1466,7 +1471,7 @@
 
       <footer class="footbar">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span>Initial Gateways <strong id="footVer">v.1.7.1</strong> · Multi-PLC + FX5U SoftPLC</span>
+          <span>Initial Gateways <strong id="footVer">v.1.8.0</strong> · Multi-PLC + FX5U SoftPLC</span>
           <button class="upd-foot-btn" id="btnCheckUpd" onclick="checkForUpdates(true)">เช็คอัปเดต</button>
         </div>
         <span>พัฒนาโดย ธนภูมิ แดงประดับ · Initial WCS Automation</span>
@@ -1946,8 +1951,27 @@
         document.getElementById('spLedSlmp').className = 'splc-led ' + (d.slmpRunning ? 'blue' : '');
         document.getElementById('spLedGx').className = 'splc-led ' + (d.mx?.connected ? 'green' : (d.env?.gxSim3Running ? 'orange' : ''));
 
-        const sw = document.getElementById('spRunToggle');
-        if (sw) sw.classList.toggle('on', !!d.cpuRun);
+        const bRun = document.getElementById('spBtnRun');
+        const bStop = document.getElementById('spBtnStop');
+        if (bRun && bStop) {
+          bRun.classList.toggle('run-on', !!d.cpuRun);
+          bStop.classList.toggle('stop-on', !d.cpuRun);
+        }
+
+        const model = d.cpuModel || 'FX5U';
+        const isHex = model.startsWith('R') || model.startsWith('Q');
+        const mSel = document.getElementById('spModelSel');
+        if (mSel && document.activeElement !== mSel) mSel.value = model;
+        if (document.getElementById('spDetailView')?.style.display !== 'none') {
+          document.getElementById('viewTitle').textContent = `SoftPLC · Mitsubishi ${model} (SLMP 3E)`;
+        }
+        const rangeLbl = isHex ? 'X0–XF · Y0–YF' : 'X0–X17 · Y0–Y17';
+        const ioTag = document.getElementById('spIoRangeTag');
+        if (ioTag) ioTag.textContent = `16 Input / 16 Output (${rangeLbl}) · D100 / D200`;
+        const lx = document.getElementById('spLblX');
+        const ly = document.getElementById('spLblY');
+        if (lx) lx.textContent = `Input Sensors · 16 pts (${isHex ? 'X0–XF' : 'X0–X17'})`;
+        if (ly) ly.textContent = `Output Coils · 16 pts (${isHex ? 'Y0–YF' : 'Y0–Y17'})`;
 
         const pill = document.getElementById('spStatePill');
         if (pill) {
@@ -2003,35 +2027,43 @@
         mx.textContent = d.env?.mxComponent ? 'พร้อมใช้ ✅' : 'ยังไม่ติดตั้ง';
         mx.className = 'splc-env-pill ' + (d.env?.mxComponent ? 'ok' : 'warn');
 
+        const bitLabel = (prefix, idx) => prefix + (isHex ? idx.toString(16).toUpperCase() : idx.toString(8));
         if (!window._spBitsReady) {
-          document.getElementById('spGridX').innerHTML = Array.from({ length: 8 }, (_, i) => `
+          document.getElementById('spGridX').innerHTML = Array.from({ length: 16 }, (_, i) => `
             <div class="splc-bit" id="spBitX${i}" onclick="toggleSoftPlcBit('X', ${i})">
-              <div class="splc-bit-a">X${i}</div>
+              <span class="splc-bit-led"></span>
+              <div class="splc-bit-a" id="spLblX${i}">${bitLabel('X', i)}</div>
               <div class="splc-bit-v" id="spValX${i}">0</div>
             </div>
           `).join('');
-          document.getElementById('spGridY').innerHTML = Array.from({ length: 8 }, (_, i) => `
+          document.getElementById('spGridY').innerHTML = Array.from({ length: 16 }, (_, i) => `
             <div class="splc-bit" id="spBitY${i}" onclick="toggleSoftPlcBit('Y', ${i})">
-              <div class="splc-bit-a">Y${i}</div>
+              <span class="splc-bit-led"></span>
+              <div class="splc-bit-a" id="spLblY${i}">${bitLabel('Y', i)}</div>
               <div class="splc-bit-v" id="spValY${i}">0</div>
             </div>
           `).join('');
           window._spBitsReady = true;
         }
-        window._spLastX = d.x || [0,0,0,0,0,0,0,0];
-        window._spLastY = d.y || [0,0,0,0,0,0,0,0];
-        for (let i = 0; i < 8; i++) {
+        window._spLastX = d.x || Array(16).fill(0);
+        window._spLastY = d.y || Array(16).fill(0);
+        window._spIsHex = isHex;
+        for (let i = 0; i < 16; i++) {
           const vx = !!window._spLastX[i];
           const elX = document.getElementById('spBitX' + i);
           const vElX = document.getElementById('spValX' + i);
+          const aElX = document.getElementById('spLblX' + i);
           if (elX) elX.classList.toggle('on-x', vx);
           if (vElX) vElX.textContent = vx ? '1' : '0';
+          if (aElX) aElX.textContent = bitLabel('X', i);
 
           const vy = !!window._spLastY[i];
           const elY = document.getElementById('spBitY' + i);
           const vElY = document.getElementById('spValY' + i);
+          const aElY = document.getElementById('spLblY' + i);
           if (elY) elY.classList.toggle('on-y', vy);
           if (vElY) vElY.textContent = vy ? '1' : '0';
+          if (aElY) aElY.textContent = bitLabel('Y', i);
         }
         document.getElementById('spD100').value = d.d?.D100 ?? 0;
         const d200El = document.getElementById('spD200');
@@ -2042,7 +2074,21 @@
     function toggleSoftPlcBit(kind, idx) {
       const arr = kind === 'X' ? (window._spLastX || []) : (window._spLastY || []);
       const next = arr[idx] ? 0 : 1;
-      softPlcWrite(kind + idx, next);
+      // Backend parse_fx5u_addr uses octal for X/Y
+      softPlcWrite(kind + idx.toString(8), next);
+    }
+    function setSoftPlcRun(run) {
+      window.spCpuRun = !!run;
+      const bRun = document.getElementById('spBtnRun');
+      const bStop = document.getElementById('spBtnStop');
+      if (bRun && bStop) {
+        bRun.classList.toggle('run-on', !!run);
+        bStop.classList.toggle('stop-on', !run);
+      }
+      softPlcCpu({ cpuRun: !!run });
+    }
+    function changeSoftPlcModel(model) {
+      softPlcCpu({ cpuModel: model });
     }
 
     async function toggleMxBridge() {
