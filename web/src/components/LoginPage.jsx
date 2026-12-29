@@ -302,6 +302,17 @@ export default function LoginPage({ notice = '' }) {
               <ExternalLink size={12} />
             </a>
           </p>
+          <div className="login-ver-strip">
+            <span className="web-ver-pill mono">
+              v.{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.8.3'}
+            </span>
+            <span className="web-ver-updated">
+              <span className="web-ver-dot" />
+              <span>
+                อัปเดตล่าสุด {typeof __APP_UPDATED_AT__ !== 'undefined' ? __APP_UPDATED_AT__ : ''}
+              </span>
+            </span>
+          </div>
         </div>
       </div>
     </div>

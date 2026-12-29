@@ -255,9 +255,20 @@ export default function HomePage({
           )}
         </section>
 
-        {/* Minimal Footer */}
+        {/* Polished Footer with Live Version & Last Updated */}
         <footer className="home-v2-footer">
-          <span>Initial WCS Automation</span>
+          <div className="web-ver-meta">
+            <strong className="web-ver-brand">Initial WCS Automation</strong>
+            <span className="web-ver-pill mono">
+              v.{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.8.3'}
+            </span>
+            <span className="web-ver-updated">
+              <span className="web-ver-dot" />
+              <span>
+                อัปเดตล่าสุด {typeof __APP_UPDATED_AT__ !== 'undefined' ? __APP_UPDATED_AT__ : ''}
+              </span>
+            </span>
+          </div>
           <span className="simple-auth-credit">
             <span>พัฒนาโดย</span>
             <a

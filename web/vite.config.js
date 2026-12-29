@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import os from 'node:os';
+import fs from 'node:fs';
 import {
   testPlcConnection,
   readSlmpBlock,
@@ -149,8 +150,30 @@ function networkInfoPlugin() {
   };
 }
 
+const pkg = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+const buildUpdatedAt = (() => {
+  const now = new Date();
+  const datePart = new Intl.DateTimeFormat('th-TH', {
+    timeZone: 'Asia/Bangkok',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(now);
+  const timePart = new Intl.DateTimeFormat('th-TH', {
+    timeZone: 'Asia/Bangkok',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(now);
+  return `${datePart} · ${timePart} น.`;
+})();
+
 export default defineConfig({
   plugins: [react(), networkInfoPlugin()],
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version || '1.8.3'),
+    __APP_UPDATED_AT__: JSON.stringify(buildUpdatedAt),
+  },
   server: {
     port: 5173,
     fs: {
