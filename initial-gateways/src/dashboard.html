@@ -787,7 +787,7 @@
       <div class="splash-logo-box"><img src="/logo.png" alt="Initial Gateways" /></div>
     </div>
     <div class="splash-title">Initial <span>Gateways</span></div>
-    <div class="splash-sub">Industrial Multi-PLC &amp; SoftPLC Runtime · v.1.8.1</div>
+    <div class="splash-sub">Industrial Multi-PLC &amp; SoftPLC Runtime · v.1.8.2</div>
     <div class="splash-bar-wrap">
       <div class="splash-bar-track"><div class="splash-bar-fill" id="splashFill"></div></div>
       <div class="splash-status" id="splashStatus">กำลังเริ่มต้น Native Rust Engine...</div>
@@ -1404,7 +1404,6 @@
                 <div class="adm-logo-ring"><img src="/app-icon.png" alt="Initial Gateways" /></div>
                 <span class="adm-lock-badge">ADMIN CONSOLE · RESTRICTED</span>
                 <div style="font-size:18px;font-weight:800;color:var(--navy);letter-spacing:-0.02em;">เข้าสู่ระบบผู้ดูแลระบบ</div>
-                <div style="font-size:12px;color:var(--muted);font-weight:600;line-height:1.45;">ใช้บัญชี Admin จากเว็บ Initial WCS Automation<br/>เพื่อดูรายชื่อเครื่อง IP / MAC และสถานะออนไลน์สด</div>
               </div>
               <div class="field">
                 <label>Username หรือ อีเมลผู้ดูแลระบบ</label>
@@ -1425,10 +1424,6 @@
               </div>
               <div class="toast" id="admLoginToast" style="margin-top:0;"></div>
               <button class="btn btn-primary" id="admLoginBtn" onclick="adminConsoleLogin()" style="width:100%;height:40px;font-size:13px;border-radius:12px;">เข้าสู่ระบบ Admin Console →</button>
-              <div class="adm-self-pill">
-                <span class="adm-self-dot"></span>
-                <span>เครื่องนี้ซิงก์สถานะสดอยู่: <strong id="admSelfPreview" style="color:var(--navy);">...</strong></span>
-              </div>
             </div>
           </div>
 
@@ -1507,7 +1502,7 @@
 
       <footer class="footbar">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span>Initial Gateways <strong id="footVer">v.1.8.1</strong> · Multi-PLC + FX5U SoftPLC</span>
+          <span>Initial Gateways <strong id="footVer">v.1.8.2</strong> · Multi-PLC + FX5U SoftPLC</span>
           <button class="upd-foot-btn" id="btnCheckUpd" onclick="checkForUpdates(true)">เช็คอัปเดต</button>
         </div>
         <span>พัฒนาโดย <a class="author-link" href="https://keexlab-th.github.io/" onclick="openExternalUrl(event, 'https://keexlab-th.github.io/')">ธนภูมิ แดงประดับ</a></span>
@@ -1553,7 +1548,7 @@
       io: ['ทดสอบ & Force I/O', 'เลือก PLC เป้าหมายเพื่อสั่งเปิด-ปิด Output และเขียนค่า Register ไปยังเครื่องจริง'],
       logs: ['บันทึก SLMP สด (Live Activity Log)', 'ติดตามแพ็กเก็ตการรับ-ส่งข้อมูลและเวลาตอบสนองแบบเรียลไทม์'],
       guide: ['คู่มือการใช้งาน Initial Gateways & SoftPLC', 'ขั้นตอนการตั้งค่า SoftPLC ในตัว, GX Works3 + MX Component, ต่อ PLC จริง และตาราง I/O มาตรฐาน'],
-      console: ['Admin Device Console', 'ตรวจสอบชื่อเครื่อง IP, MAC Address และสถานะออนไลน์ของเครื่องที่ใช้งาน Initial Gateways ทั้งหมด (เฉพาะ Admin)'],
+      console: ['', ''],
     };
 
     function brandOf(vendorId, model = '') {

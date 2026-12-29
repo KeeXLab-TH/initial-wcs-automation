@@ -1,7 +1,7 @@
 {
-  "version": "1.8.1",
-  "fileName": "Initial Gateways v.1.8.1.exe",
+  "version": "1.8.2",
+  "fileName": "Initial Gateways v.1.8.2.exe",
   "releasedAt": "2026-12-29",
   "downloadUrl": "https://initial-wcs.vercel.app/downloads/Initial_Gateways.exe",
-  "notes": "เปลี่ยน Dropdown เลือกรุ่น PLC เป็น Custom Glass Menu สวยงาม และปรับข้อความผู้พัฒนาเป็น 'พัฒนาโดย ธนภูมิ แดงประดับ' พร้อมลิงก์คลิกเปิด https://keexlab-th.github.io/"
+  "notes": "ทำความสะอาดหน้าล็อกอิน Admin Console นำข้อความรายละเอียดและแถบข้อมูลเครื่องออกให้ดูเรียบและเป็นส่วนตัวมากขึ้น"
 }
