@@ -746,7 +746,7 @@
       <div class="splash-logo-box"><img src="/logo.png" alt="Initial Gateways" /></div>
     </div>
     <div class="splash-title">Initial <span>Gateways</span></div>
-    <div class="splash-sub">Industrial Multi-PLC &amp; SoftPLC Runtime · v.1.6.0</div>
+    <div class="splash-sub">Industrial Multi-PLC &amp; SoftPLC Runtime · v.1.6.1</div>
     <div class="splash-bar-wrap">
       <div class="splash-bar-track"><div class="splash-bar-fill" id="splashFill"></div></div>
       <div class="splash-status" id="splashStatus">กำลังเริ่มต้น Native Rust Engine...</div>
@@ -1452,7 +1452,7 @@
 
       <footer class="footbar">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span>Initial Gateways <strong id="footVer">v.1.6.0</strong> · Multi-PLC + FX5U SoftPLC</span>
+          <span>Initial Gateways <strong id="footVer">v.1.6.1</strong> · Multi-PLC + FX5U SoftPLC</span>
           <button class="upd-foot-btn" id="btnCheckUpd" onclick="checkForUpdates(true)">เช็คอัปเดต</button>
         </div>
         <span>พัฒนาโดย ธนภูมิ แดงประดับ · Initial WCS Automation</span>
@@ -2443,25 +2443,26 @@
 
     async function shutdownApp() { try { await fetch('/api/shutdown', { method: 'POST' }); } catch {} }
 
-    // Smooth Startup Splash Sequence
+    // Snappy Startup Splash Sequence (~1.2s total)
     (function runSplash() {
       const fill = document.getElementById('splashFill');
       const st = document.getElementById('splashStatus');
       const scr = document.getElementById('splashScreen');
       if (!scr) return;
-      setTimeout(() => { if (fill) fill.style.width = '38%'; if (st) st.textContent = 'กำลังเปิดพอร์ต SLMP 3E & Modbus TCP...'; }, 180);
-      setTimeout(() => { if (fill) fill.style.width = '78%'; if (st) st.textContent = 'กำลังเชื่อมต่อ SoftPLC & ซิงก์เครือข่าย...'; }, 750);
-      setTimeout(() => { if (fill) fill.style.width = '100%'; if (st) st.textContent = 'พร้อมใช้งานแล้ว!'; }, 1350);
+      setTimeout(() => { if (fill) fill.style.width = '45%'; if (st) st.textContent = 'เปิดพอร์ต SLMP 3E & Modbus TCP...'; }, 120);
+      setTimeout(() => { if (fill) fill.style.width = '88%'; if (st) st.textContent = 'เชื่อมต่อ SoftPLC & เครือข่าย...'; }, 550);
+      setTimeout(() => { if (fill) fill.style.width = '100%'; if (st) st.textContent = 'พร้อมใช้งานแล้ว!'; }, 920);
       setTimeout(() => {
         scr.classList.add('hide');
-        setTimeout(() => { scr.style.display = 'none'; }, 480);
-      }, 1700);
+        setTimeout(() => { scr.style.display = 'none'; }, 420);
+      }, 1150);
     })();
 
     renderBrandGrid();
     pullFleetFromServer(true);
     loadNics();
     loadMyMachineInfo();
+    setTimeout(loadMyMachineInfo, 2800);
     refreshStatus();
     setInterval(refreshStatus, 900);
     setInterval(() => {

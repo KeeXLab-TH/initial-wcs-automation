@@ -193,11 +193,28 @@ pub struct SoftPlcRuntime {
 
 impl SoftPlcRuntime {
     pub fn new() -> Arc<Self> {
+        // Instant 0ms startup: only pure filesystem check on main thread; run PowerShell scan in background!
+        let gx3 = std::path::Path::new(r"C:\Program Files (x86)\MELSOFT\GPPW3").exists()
+            || std::path::Path::new(r"C:\Program Files\MELSOFT\GPPW3").exists();
         let rt = Arc::new(Self {
             state: Arc::new(Mutex::new(SoftPlcState::new())),
             stop_flag: Mutex::new(None),
             mx_stop_flag: Mutex::new(None),
-            env: Mutex::new(detect_melsoft_env()),
+            env: Mutex::new(EnvDetect {
+                gx_works3: gx3,
+                gx_sim3_running: false,
+                mx_component: false,
+                mx_prog_id: String::new(),
+            }),
+        });
+
+        // Background async MELSOFT / MX Component scan + auto-connect (zero startup delay!)
+        let rt_init = Arc::clone(&rt);
+        thread::spawn(move || {
+            let fresh = rt_init.rescan_env();
+            if fresh.gx_sim3_running && fresh.mx_component {
+                let _ = rt_init.start_mx_bridge(1);
+            }
         });
 
         // 10 ms deterministic SoftPLC scan cycle thread

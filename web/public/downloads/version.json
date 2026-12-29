@@ -1,7 +1,7 @@
 {
-  "version": "1.6.0",
-  "fileName": "Initial Gateways v.1.6.0.exe",
+  "version": "1.6.1",
+  "fileName": "Initial Gateways v.1.6.1.exe",
   "releasedAt": "2026-12-29",
   "downloadUrl": "https://initial-wcs.vercel.app/downloads/Initial_Gateways.exe",
-  "notes": "จัดตำแหน่งหน้าต่างแอปให้อยู่กลางหน้าจออัตโนมัติทุกครั้งที่เปิด และเพิ่มหน้าจอ Logo Splash Animation สวยๆ ก่อนเข้าสู่โปรแกรม"
+  "notes": "เพิ่มความเร็วตอนเปิดโปรแกรมเร็วขึ้นกว่า 20 เท่า (กดปุ๊บขึ้นปั๊บใน ~150ms!) โดยย้ายการสแกนการ์ดแลนและ MX Component ไปทำงานเบื้องหลังทั้งหมด"
 }

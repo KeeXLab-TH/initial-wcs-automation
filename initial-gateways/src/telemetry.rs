@@ -51,6 +51,20 @@ fn sanitize_doc_id(raw: &str) -> String {
     }
 }
 
+pub fn quick_machine_info(app_version: &str) -> MachineInfo {
+    let hostname = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "UNKNOWN-PC".to_string());
+    let os_user = std::env::var("USERNAME").unwrap_or_else(|_| "User".to_string());
+    MachineInfo {
+        machine_id: sanitize_doc_id(&hostname),
+        hostname,
+        os_user,
+        ip: "...".to_string(),
+        mac: "...".to_string(),
+        adapter: "Ethernet".to_string(),
+        app_version: app_version.to_string(),
+    }
+}
+
 pub fn collect_machine_info(app_version: &str) -> MachineInfo {
     let hostname = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "UNKNOWN-PC".to_string());
     let os_user = std::env::var("USERNAME").unwrap_or_else(|_| "User".to_string());
