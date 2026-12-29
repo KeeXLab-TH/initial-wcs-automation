@@ -843,11 +843,11 @@ impl AutomationSimulator {
                     let prev_x = p.x;
                     p.x -= belt_vel * dt;
 
-                    // Realistic Stacking Magazine Ejector Pusher collision:
-                    // While the ejector pusher plate is extended into the belt corridor (mag_pusher_pos > 0.25),
-                    // workpieces CANNOT clip through it from either direction and must wait for it to retract!
-                    const MAG_LEFT_STOP_X: f32 = MAG_X + 0.042;  // Separator (+X) side of pusher plate
-                    const MAG_RIGHT_STOP_X: f32 = MAG_X - 0.042; // Exit (-X) side of pusher plate
+                    // Realistic Stacking Magazine Ejector Pusher collision (exact CAD slider X span: [-0.208, -0.130]):
+                    // While the ejector pusher/guide arm is extended across the belt (mag_pusher_pos > 0.25),
+                    // workpieces CANNOT clip through the guide arm (-0.130) or pusher edge (-0.208) and must wait to retract!
+                    const MAG_LEFT_STOP_X: f32 = -0.106;  // -0.130 (guide arm) + 0.020 (cup radius) + 0.004 clearance
+                    const MAG_RIGHT_STOP_X: f32 = -0.232; // -0.208 (pusher edge) - 0.020 (cup radius) - 0.004 clearance
                     if self.mag_pusher_pos > 0.25 {
                         if prev_x >= MAG_LEFT_STOP_X - 0.004 && p.x < MAG_LEFT_STOP_X {
                             p.x = MAG_LEFT_STOP_X;
