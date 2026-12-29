@@ -49,6 +49,7 @@ export default function PlcConfigModal({
   const [selectedPlcId, setSelectedPlcId] = useState(plcConfig?.plcs?.[0]?.id || 'plc_1');
   const [modalView, setModalView] = useState('list'); // 'list' (Device Hub) | 'detail' (Config & Test I/O)
   const [studioTab, setStudioTab] = useState('mapping'); // 'mapping' | 'testio'
+  const [showConnRail, setShowConnRail] = useState(false); // Collapsible PLC settings drawer so Wiring Board has full breathing room!
   const [filterType, setFilterType] = useState('ALL'); // ALL | DI | AI | DO | AO
   const [showAllPlcsIo, setShowAllPlcsIo] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
@@ -1042,8 +1043,9 @@ export default function PlcConfigModal({
             </div>
           </div>
         ) : (
-        <div className="plc-detail-layout">
-          {/* Left Compact Config Sidebar (310px fixed — Connection Settings + PC Ethernet, zero empty void!) */}
+        <div className={`plc-detail-layout ${studioTab === 'mapping' && !showConnRail ? 'wiring-full' : ''}`}>
+          {/* Collapsible Connection Settings Sidebar (always shown on TEST I/O, toggleable on I/O Mapping!) */}
+          {(studioTab === 'testio' || showConnRail) && (
           <aside className="plc-config-rail">
             {/* Quick PLC Switcher if multiple PLCs exist */}
             {draft.plcs.length > 1 && (
@@ -1260,6 +1262,7 @@ export default function PlcConfigModal({
               </div>
             </section>
           </aside>
+          )}
 
           {/* Right Main Viewport-Fitted I/O Workspace (Zero Horizontal Scroll, Zero Page Overflow!) */}
           <main className="plc-main-stage">
@@ -1280,6 +1283,8 @@ export default function PlcConfigModal({
                 plcLiveValues={plcLiveMap}
                 plcPollOn={plcPollOn}
                 plcReadMeta={plcReadMeta}
+                showSettings={showConnRail}
+                onToggleSettings={() => setShowConnRail((v) => !v)}
                 onTestBridge={handleTestBridge}
                 onReadPlc={readMappedPlcValues}
                 onTogglePoll={() => setPlcPollOn((v) => !v)}

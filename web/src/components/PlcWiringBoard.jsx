@@ -9,6 +9,7 @@ import {
   Zap,
   GripVertical,
   ArrowLeftRight,
+  Sliders,
 } from 'lucide-react';
 import { readLiveIoValue } from '../plcConfig.js';
 
@@ -43,6 +44,8 @@ export default function PlcWiringBoard({
   plcLiveValues,
   plcPollOn,
   plcReadMeta,
+  showSettings,
+  onToggleSettings,
   onTestBridge,
   onReadPlc,
   onTogglePoll,
@@ -214,6 +217,15 @@ export default function PlcWiringBoard({
           </div>
 
           <div className="fio-plc-btns">
+            <button
+              type="button"
+              className={`fio-settings-btn ${showSettings ? 'active' : ''}`}
+              onClick={onToggleSettings}
+              title="เปิด/ปิดแผงตั้งค่า IP, Port และรุ่น PLC"
+            >
+              <Sliders size={12} />
+              <span>{showSettings ? 'ซ่อนตั้งค่า' : 'ตั้งค่า PLC'}</span>
+            </button>
             <button
               type="button"
               className={`fio-connect-btn ${isOnline ? 'online' : ''}`}
