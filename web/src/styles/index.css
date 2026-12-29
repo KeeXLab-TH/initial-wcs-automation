@@ -10418,3 +10418,405 @@ textarea {
     font-size: 15.5px;
   }
 }
+
+
+/* ===== Factory I/O Style Visual PLC Wiring Board (Light Studio Theme) ===== */
+.fio-mode-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 11px;
+  background: #e2e8f0;
+  gap: 3px;
+}
+.fio-seg-btn {
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.14s;
+}
+.fio-seg-btn.active {
+  background: #ffffff;
+  color: #0e72d8;
+  box-shadow: 0 2px 8px rgba(15, 45, 92, 0.1);
+}
+
+.fio-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 225px minmax(420px, 1fr) 225px;
+  gap: 14px;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.fio-tray {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #dfe7f2;
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  box-shadow: 0 4px 16px rgba(15, 45, 92, 0.04);
+}
+.fio-tray-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.fio-tray-head h4 {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #0f2d5c;
+  letter-spacing: 0.02em;
+  margin: 0;
+}
+.fio-tray-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.fio-tray-dot.green { background: #16a34a; box-shadow: 0 0 8px rgba(22, 163, 74, 0.5); }
+.fio-tray-dot.orange { background: #fb9020; box-shadow: 0 0 8px rgba(251, 144, 32, 0.5); }
+.fio-tray-cnt {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #0e72d8;
+}
+.fio-tray-sub {
+  font-size: 10.5px;
+  color: #64748b;
+  font-weight: 600;
+  margin-top: -4px;
+}
+.fio-tray-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-right: 2px;
+}
+.fio-tray-empty {
+  flex: 1;
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 12px;
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #64748b;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: #f8fbff;
+}
+.fio-tray-empty span {
+  font-size: 10px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.fio-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: 11px;
+  background: #ffffff;
+  border: 1px solid #dfe7f2;
+  cursor: grab;
+  transition: all 0.14s;
+  box-shadow: 0 2px 6px rgba(15, 45, 92, 0.035);
+}
+.fio-chip:hover {
+  border-color: #1b8ff5;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(27, 143, 245, 0.12);
+}
+.fio-chip.is-picked {
+  border-color: #1b8ff5;
+  background: #eff6ff;
+  box-shadow: 0 0 0 3px rgba(27, 143, 245, 0.18);
+}
+.fio-grip { color: #94a3b8; flex-shrink: 0; }
+.fio-chip-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.fio-chip-txt strong {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #0f2d5c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fio-chip-txt span { font-size: 10px; color: #64748b; font-weight: 700; }
+.fio-type-bar { width: 5px; height: 24px; border-radius: 999px; flex-shrink: 0; }
+.fio-type-bar.green { background: #22c55e; }
+.fio-type-bar.blue { background: #1b8ff5; }
+.fio-type-bar.orange { background: #fb9020; }
+.fio-type-bar.violet { background: #7c3aed; }
+
+/* Center Visual PLC Rack */
+.fio-plc-rack {
+  background: linear-gradient(180deg, #ffffff 0%, #f7faff 100%);
+  border: 1px solid #d5e2f2;
+  border-radius: 18px;
+  padding: 12px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  box-shadow: 0 10px 28px rgba(15, 45, 92, 0.07);
+}
+.fio-plc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #0f2d5c 0%, #1b5fb8 58%, #1b8ff5 100%);
+  color: #ffffff;
+}
+.fio-plc-identity { display: flex; align-items: center; gap: 8px; }
+.fio-plc-vendor { font-size: 13px; font-weight: 800; }
+.fio-plc-ip {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+.fio-plc-btns { display: flex; align-items: center; gap: 6px; }
+.fio-connect-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.fio-connect-btn.online {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.35);
+}
+.fio-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.fio-icon-btn.polling { background: #fb9020; border-color: transparent; }
+.fio-plc-meta {
+  width: 100%;
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.fio-pin-matrix {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 2px;
+}
+.fio-watermark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: rgba(15, 45, 92, 0.06);
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  z-index: 0;
+}
+
+.fio-pin-row {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 164px 1fr;
+  gap: 6px;
+  align-items: center;
+}
+.fio-pin-row.is-analog-row {
+  margin-top: 5px;
+  padding-top: 6px;
+  border-top: 1.5px dashed #dbe5f3;
+}
+
+.fio-dock {
+  min-height: 28px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  padding: 1px 3px;
+  border: 1px dashed transparent;
+  transition: all 0.12s;
+}
+.fio-dock.left { justify-content: flex-end; }
+.fio-dock.right { justify-content: flex-start; }
+.fio-dock.drop-ready { border-color: #93c5fd; background: rgba(239, 246, 255, 0.55); }
+.fio-dock.drop-hot { border-color: #1b8ff5; background: #dbeafe; }
+
+.fio-empty-slot {
+  font-size: 10px;
+  font-weight: 700;
+  color: #3b82f6;
+  padding: 0 6px;
+}
+
+.fio-docked-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f2d5c;
+  cursor: grab;
+  box-shadow: 0 2px 5px rgba(15, 45, 92, 0.04);
+}
+.fio-docked-tag.lit {
+  border-color: #22c55e;
+  background: #ecfdf5;
+}
+.fio-docked-tag.out.lit {
+  border-color: #fb9020;
+  background: #fff7ed;
+}
+.fio-docked-tag.analog { border-color: #93c5fd; background: #eff6ff; }
+.fio-docked-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 145px;
+}
+.fio-docked-val { font-size: 10px; font-weight: 800; color: #0e72d8; }
+
+.fio-unmap,
+.fio-pol,
+.fio-force-mini {
+  border: none;
+  border-radius: 5px;
+  padding: 1px 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.fio-unmap { background: #f1f5f9; color: #64748b; }
+.fio-unmap:hover { background: #ffe4e6; color: #be123c; }
+.fio-pol { background: #e0f2fe; color: #0369a1; }
+.fio-pol.nc { background: #ffedd5; color: #c2410c; }
+.fio-force-mini { background: #eff6ff; color: #1b8ff5; padding: 2px 4px; }
+.fio-force-mini.on { background: #fb9020; color: #ffffff; }
+
+.fio-terminal {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+}
+.fio-pin-side {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 27px;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 800;
+  color: #0f2d5c;
+}
+.fio-pin-side.left { border-right: 1px solid #e2e8f0; justify-content: flex-start; }
+.fio-pin-side.right { justify-content: flex-end; }
+.fio-pin-side.targetable:hover { background: #dbeafe; }
+.fio-pin-side.on { background: rgba(27, 143, 245, 0.08); }
+
+.fio-led {
+  width: 7px;
+  height: 13px;
+  border-radius: 3px;
+  background: #cbd5e1;
+  flex-shrink: 0;
+}
+.fio-led.green.on { background: #22c55e; box-shadow: 0 0 8px rgba(34, 197, 94, 0.7); }
+.fio-led.blue.on { background: #1b8ff5; box-shadow: 0 0 8px rgba(27, 143, 245, 0.7); }
+.fio-led.orange.on { background: #fb9020; box-shadow: 0 0 8px rgba(251, 144, 32, 0.7); }
+.fio-led.violet.on { background: #7c3aed; box-shadow: 0 0 8px rgba(124, 58, 237, 0.7); }
+
+.fio-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #64748b;
+}
+.fio-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.fio-lg-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.fio-lg-dot.green { background: #22c55e; }
+.fio-lg-dot.blue { background: #1b8ff5; }
+.fio-lg-dot.orange { background: #fb9020; }
+.fio-lg-dot.violet { background: #7c3aed; }
+.fio-lg-tip { margin-left: auto; color: #0e72d8; }
+
+@media (max-width: 1120px) {
+  .fio-stage {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .fio-tray-list {
+    max-height: 140px;
+  }
+}
