@@ -1,7 +1,7 @@
 {
-  "version": "1.5.3",
-  "fileName": "Initial Gateways v.1.5.3.exe",
+  "version": "1.6.0",
+  "fileName": "Initial Gateways v.1.6.0.exe",
   "releasedAt": "2026-12-29",
   "downloadUrl": "https://initial-wcs.vercel.app/downloads/Initial_Gateways.exe",
-  "notes": "นำเมนู ทดสอบ & Force I/O ออกจากแถบด้านซ้ายเพื่อให้เมนูแอปกระชับและใช้งานง่ายขึ้น"
+  "notes": "จัดตำแหน่งหน้าต่างแอปให้อยู่กลางหน้าจออัตโนมัติทุกครั้งที่เปิด และเพิ่มหน้าจอ Logo Splash Animation สวยๆ ก่อนเข้าสู่โปรแกรม"
 }

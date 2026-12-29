@@ -16,7 +16,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use tao::{
-    dpi::LogicalSize,
+    dpi::{LogicalSize, PhysicalPosition},
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoop},
     platform::windows::IconExtWindows,
@@ -1198,6 +1198,7 @@ fn run_native_window(machine: Arc<telemetry::MachineInfo>) {
         .with_title(format!("Initial Gateways v.{} — Industrial PLC Runtime", APP_VERSION))
         .with_inner_size(LogicalSize::new(1160.0, 740.0))
         .with_min_inner_size(LogicalSize::new(960.0, 640.0))
+        .with_visible(false)
         .with_resizable(true);
 
     if let Ok(icon) = Icon::from_resource(1, None) {
@@ -1205,6 +1206,17 @@ fn run_native_window(machine: Arc<telemetry::MachineInfo>) {
     }
 
     let window = wb.build(&event_loop).expect("Failed to create native window");
+
+    // Center window dead-center on the primary/current monitor BEFORE showing it (zero flicker!)
+    if let Some(mon) = window.current_monitor().or_else(|| window.primary_monitor()) {
+        let mon_pos = mon.position();
+        let mon_size = mon.size();
+        let win_size = window.outer_size();
+        let x = mon_pos.x + (mon_size.width as i32 - win_size.width as i32) / 2;
+        let y = mon_pos.y + (mon_size.height as i32 - win_size.height as i32) / 2;
+        window.set_outer_position(PhysicalPosition::new(x.max(mon_pos.x), y.max(mon_pos.y)));
+    }
+    window.set_visible(true);
 
     // Store WebView2 profile in LocalAppData\InitialGateways so it works cleanly even when running as Administrator
     let mut web_ctx = wry::WebContext::new(
