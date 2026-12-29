@@ -822,15 +822,6 @@ export default function PlcConfigModal({
           )}
 
           <div className="plc-modal-actions">
-            <a
-              className="plc-hdr-btn plc-dl-gw-btn"
-              href="/downloads/Initial_Gateways.exe"
-              download="Initial Gateways v.1.8.3.exe"
-              title="ดาวน์โหลด Initial Gateways v.1.8.3.exe"
-            >
-              <Download size={14} />
-              <span>Gateway .exe</span>
-            </a>
             <button
               type="button"
               className="plc-hdr-btn"
