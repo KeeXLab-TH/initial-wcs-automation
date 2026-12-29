@@ -11700,3 +11700,27 @@ textarea {
 .admin-status-pill.expired:hover {
   background: #fee2e2;
 }
+
+/* ===== Programmer Mode PLC Banner in TelemetryPanel ===== */
+.force-banner.is-plc {
+  background: linear-gradient(135deg, #eff6ff 0%, #e0f2fe 100%);
+  border-color: rgba(27, 143, 245, 0.32);
+  color: #0f2d5c;
+}
+.force-banner.is-plc .force-banner-left svg {
+  color: #1b8ff5;
+}
+.plc-banner-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(15, 45, 92, 0.08);
+  color: #0f2d5c;
+  white-space: nowrap;
+}
+.plc-banner-pill.is-ok {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}

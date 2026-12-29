@@ -1,5 +1,5 @@
 import React from 'react';
-import { Radio, Zap, BarChart3, Terminal, Wrench, RotateCcw, Ruler } from 'lucide-react';
+import { Radio, Zap, BarChart3, Terminal, Wrench, RotateCcw, Ruler, Cpu } from 'lucide-react';
 
 function InputRow({ idx, tag, label, active, color = 'blue', canForce, forceState, onForce }) {
   const isForced = canForce && forceState !== -1;
@@ -57,7 +57,12 @@ function OutputRow({ idx, tag, label, active, color = 'green', canForce, forcedO
   );
 }
 
-export default function TelemetryPanel({ snapshot, controls }) {
+export default function TelemetryPanel({
+  snapshot,
+  controls,
+  programmerMode = false,
+  plcSyncStatus = null,
+}) {
   const s = snapshot?.sensors || {};
   const a = snapshot?.actuators || {};
   const events = snapshot?.events || [];
@@ -70,10 +75,11 @@ export default function TelemetryPanel({ snapshot, controls }) {
   const analogD = snapshot?.analog_distance_mm ?? 71.3;
   const analogRaw = snapshot?.analog_raw_counts ?? 0;
   const analogForcedV = snapshot?.analog_forced_v ?? -1;
-  const isAnalogForced = !isAuto && analogForcedV >= 0;
-  const canForce = !isAuto;
+  const isAnalogForced = !isAuto && !programmerMode && analogForcedV >= 0;
+  const canForce = !isAuto && !programmerMode;
   const hasAnyForce =
-    forcedInputs.some((v) => v !== -1) || forcedOutputs.some((v) => v) || isAnalogForced;
+    !programmerMode &&
+    (forcedInputs.some((v) => v !== -1) || forcedOutputs.some((v) => v) || isAnalogForced);
 
   const total = snapshot?.total_processed ?? 0;
   const pass = snapshot?.pass_count ?? 0;
@@ -83,29 +89,47 @@ export default function TelemetryPanel({ snapshot, controls }) {
 
   return (
     <aside className="panel telemetry-panel">
-      {/* Force I/O Mode Banner */}
-      <div className={`force-banner ${canForce ? 'is-manual' : ''}`}>
-        <div className="force-banner-left">
-          <Wrench size={14} />
-          <span>{canForce ? 'โหมด Force I/O เปิดใช้งานอยู่' : 'สลับเป็น Manual เพื่อ Force I/O'}</span>
-        </div>
-        {canForce ? (
-          hasAnyForce && (
-            <button type="button" className="force-clear-btn" onClick={controls.clearForces}>
-              <RotateCcw size={12} /> ปลด Force
-            </button>
-          )
-        ) : (
-          <button
-            type="button"
-            className="force-switch-btn"
-            disabled={estop}
-            onClick={() => controls.setMode(false)}
+      {/* Mode Status Banner: Programmer Mode (External PLC) vs Manual Force I/O */}
+      {programmerMode ? (
+        <div className="force-banner is-plc">
+          <div className="force-banner-left">
+            <Cpu size={14} />
+            <span>โหมด Programmer · ควบคุมจาก PLC ภายนอก</span>
+          </div>
+          <span
+            className={`plc-banner-pill mono ${plcSyncStatus?.connected ? 'is-ok' : ''}`}
           >
-            เปิด Manual
-          </button>
-        )}
-      </div>
+            {plcSyncStatus?.connected
+              ? plcSyncStatus?.latencyMs != null
+                ? `LIVE · ${plcSyncStatus.latencyMs}ms`
+                : 'LIVE'
+              : 'PLC'}
+          </span>
+        </div>
+      ) : (
+        <div className={`force-banner ${canForce ? 'is-manual' : ''}`}>
+          <div className="force-banner-left">
+            <Wrench size={14} />
+            <span>{canForce ? 'โหมด Force I/O เปิดใช้งานอยู่' : 'สลับเป็น Manual เพื่อ Force I/O'}</span>
+          </div>
+          {canForce ? (
+            hasAnyForce && (
+              <button type="button" className="force-clear-btn" onClick={controls.clearForces}>
+                <RotateCcw size={12} /> ปลด Force
+              </button>
+            )
+          ) : (
+            <button
+              type="button"
+              className="force-switch-btn"
+              disabled={estop}
+              onClick={() => controls.setMode(false)}
+            >
+              เปิด Manual
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Live Belt Motion Status + Counters */}
       <section className="control-card">

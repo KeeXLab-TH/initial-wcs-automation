@@ -1308,7 +1308,12 @@ export default function App() {
                 onOpenPlcModal={openGatewaysPage}
               />
             ) : activeTab === 'telemetry' ? (
-              <TelemetryPanel snapshot={snapshot} controls={controls} />
+              <TelemetryPanel
+                snapshot={snapshot}
+                controls={controls}
+                programmerMode={programmerMode}
+                plcSyncStatus={plcSyncStatus}
+              />
             ) : (
               <ColorStudioPanel
                 customColors={customColors}
