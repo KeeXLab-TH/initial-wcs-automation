@@ -1,6 +1,6 @@
 [package]
 name = "Initial_Gateways"
-version = "1.6.3"
+version = "1.7.0"
 edition = "2021"
 
 [[bin]]
