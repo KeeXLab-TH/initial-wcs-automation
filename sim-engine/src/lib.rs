@@ -859,35 +859,38 @@ impl AutomationSimulator {
                         }
                     }
 
-                    // Realistic Festo Rotary Separator contact physics (stays ON the belt, never flings off, never clips!):
-                    // - Resting wing (gate_pos = 0.0): blocks belt at X = -0.062
-                    // - Rotated wing (gate_pos = 1.0): sweeps cup gently to X = -0.036 (still fully on the blue belt!)
-                    // - Returning to 0.0: gently nudges cup back to X = -0.062 so the wing never pokes into the cup!
-                    const SEP_REST_X: f32 = -0.0535;
-                    const SEP_SWEPT_X: f32 = -0.0315;
-                    const SEP_BACK_BLOCK_X: f32 = -0.080;
+                    // Realistic Festo Rotary Separator contact physics (ZERO dead zone, never clips into cup!):
+                    // - Resting wing (gate_pos = 0.0): stops cup cleanly at X = -0.060 (dead-center under Distance Sensor!)
+                    // - Rotated wing (gate_pos = 1.0): sweeps cup in front cleanly to X = -0.022;
+                    //   blocks any cup behind the wing at X = -0.092 (completely clear of the triangular wing tip!)
+                    const SEP_REST_X: f32 = -0.060;
+                    const SEP_SWEPT_X: f32 = -0.022;
+                    const SEP_BACK_BLOCK_X: f32 = -0.092;
+                    const SEP_SPLIT_X: f32 = -0.066;
 
                     if self.sort_pusher_pos < 0.15 {
-                        // Resting wing stops cup cleanly on the belt at -0.062
                         if p.x > SEP_REST_X {
                             p.x = SEP_REST_X;
                         }
                     } else if self.sort_pusher_pos > 0.85 {
-                        // Fully rotated: cup sits cleanly on the belt in front of the wing (-0.036);
-                        // any second cup behind the right wing is stopped at -0.080
                         if p.x > SEP_SWEPT_X {
                             p.x = SEP_SWEPT_X;
-                        } else if prev_x <= SEP_BACK_BLOCK_X + 0.002 && p.x > SEP_BACK_BLOCK_X {
-                            p.x = SEP_BACK_BLOCK_X;
+                        } else if p.x > SEP_BACK_BLOCK_X && p.x < SEP_SWEPT_X {
+                            // Zero dead zone: push any cup out of the rotated butterfly wing's swept volume
+                            if prev_x <= SEP_BACK_BLOCK_X + 0.005 || p.x < SEP_SPLIT_X {
+                                p.x = SEP_BACK_BLOCK_X;
+                            } else {
+                                p.x = SEP_SWEPT_X;
+                            }
                         }
                     } else {
-                        // Mid-rotation: keep cup smoothly synced to the wing's contact face without clipping or falling off
                         let t = ((self.sort_pusher_pos - 0.15) / 0.70).clamp(0.0, 1.0);
-                        let target_x = SEP_REST_X + t * (SEP_SWEPT_X - SEP_REST_X);
-                        if p.x > -0.072 {
-                            p.x = target_x;
-                        } else if prev_x <= SEP_BACK_BLOCK_X + 0.002 && p.x > SEP_BACK_BLOCK_X {
-                            p.x = SEP_BACK_BLOCK_X;
+                        let front_x = SEP_REST_X + t * (SEP_SWEPT_X - SEP_REST_X);
+                        let back_x = SEP_REST_X + t * (SEP_BACK_BLOCK_X - SEP_REST_X);
+                        if p.x >= SEP_SPLIT_X {
+                            p.x = front_x;
+                        } else if p.x > back_x {
+                            p.x = back_x;
                         }
                     }
 
