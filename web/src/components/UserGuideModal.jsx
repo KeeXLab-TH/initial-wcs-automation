@@ -420,10 +420,10 @@ export default function UserGuideModal({ open, onClose, onReplayTour, onStartSpo
                   <a
                     className="home-v2-btn primary"
                     href="/downloads/Initial_Gateways.exe"
-                    download="Initial Gateways v.1.6.2.exe"
+                    download="Initial Gateways v.1.6.3.exe"
                   >
                     <Download size={14} />
-                    <span>ดาวน์โหลด Initial Gateways v.1.6.2.exe</span>
+                    <span>ดาวน์โหลด Initial Gateways v.1.6.3.exe</span>
                   </a>
                 </div>
               </div>

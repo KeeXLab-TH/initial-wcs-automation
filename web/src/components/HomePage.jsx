@@ -100,8 +100,8 @@ export default function HomePage({
           <a
             className="home-v2-btn ghost"
             href="/downloads/Initial_Gateways.exe"
-            download="Initial Gateways v.1.6.2.exe"
-            title="ดาวน์โหลด Initial Gateways v.1.6.2.exe สำหรับต่อ PLC จริงผ่านสาย LAN"
+            download="Initial Gateways v.1.6.3.exe"
+            title="ดาวน์โหลด Initial Gateways v.1.6.3.exe สำหรับต่อ PLC จริงผ่านสาย LAN"
           >
             <Download size={14} />
             <span className="hide-sm">Gateway .exe</span>

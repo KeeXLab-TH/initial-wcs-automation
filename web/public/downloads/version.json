@@ -1,7 +1,7 @@
 {
-  "version": "1.6.2",
-  "fileName": "Initial Gateways v.1.6.2.exe",
+  "version": "1.6.3",
+  "fileName": "Initial Gateways v.1.6.3.exe",
   "releasedAt": "2026-12-29",
   "downloadUrl": "https://initial-wcs.vercel.app/downloads/Initial_Gateways.exe",
-  "notes": "คำนวณกึ่งกลางหน้าจอจากพื้นที่ใช้งานจริง (Win32 Work Area ไม่รวม Taskbar) และปรับขนาดสมดุล 1120x690 ให้หน้าต่างอยู่กลางจอเป๊ะทั้งแนวนอนและแนวตั้ง"
+  "notes": "ปรับจังหวะ Logo Splash Animation ตอนเปิดโปรแกรมเป็น ~2.6 วินาทีให้ดูโลโก้และสถานะการโหลดได้ชัดเจนสวยงาม"
 }
