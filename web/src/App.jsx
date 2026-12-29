@@ -37,6 +37,31 @@ import {
   parseRoute,
   navigateTo,
 } from './router.js';
+
+// Unthrottled background timer via inline Web Worker so Chrome NEVER pauses/throttles
+// the 3D physics simulation or real-time PLC I/O sync when the window is minimized or in a background tab!
+function createWorkerInterval(callback, intervalMs) {
+  const safeMs = Math.max(10, Number(intervalMs) || 33);
+  try {
+    const code = `let t = setInterval(() => postMessage(0), ${safeMs}); self.onmessage = () => { clearInterval(t); close(); };`;
+    const blob = new Blob([code], { type: 'application/javascript' });
+    const url = URL.createObjectURL(blob);
+    const worker = new Worker(url);
+    worker.onmessage = () => callback();
+    return () => {
+      try {
+        worker.postMessage('stop');
+        worker.terminate();
+      } catch {
+        // ignore
+      }
+      URL.revokeObjectURL(url);
+    };
+  } catch {
+    const id = setInterval(callback, safeMs);
+    return () => clearInterval(id);
+  }
+}
 import {
   loadPlcConfig,
   savePlcConfig,
@@ -407,17 +432,13 @@ export default function App() {
     if (!authUser?.uid) return;
     const uid = authUser.uid;
     const sendBeat = () => {
-      if (document.visibilityState === 'visible') {
-        heartbeatUserPresence(uid, window.location.pathname || '/home');
-      }
+      heartbeatUserPresence(uid, window.location.pathname || '/home');
     };
     sendBeat();
     const id = setInterval(sendBeat, 20000);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
         heartbeatUserPresence(uid, window.location.pathname || '/home');
-      } else {
-        setUserOffline(uid);
       }
     };
     const onUnload = () => {
@@ -444,19 +465,13 @@ export default function App() {
         page: window.location.pathname || '/',
       });
     };
-    if (document.visibilityState === 'visible') {
-      sendWebBeat(true);
-    }
+    sendWebBeat(true);
     const id = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        sendWebBeat(true);
-      }
+      sendWebBeat(true);
     }, 25000);
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
         sendWebBeat(true);
-      } else {
-        beaconWebDeviceOffline();
       }
     };
     const onUnload = () => {
@@ -745,10 +760,10 @@ export default function App() {
     };
 
     pushTick();
-    const timer = setInterval(pushTick, scanMs);
+    const stopPlcTimer = createWorkerInterval(pushTick, scanMs);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stopPlcTimer();
     };
   }, [plcSyncMode, plcConfig]);
 
@@ -880,29 +895,52 @@ export default function App() {
         let frameCount = 0;
         let fpsTimer = lastTime;
 
-        const tick = (now) => {
+        const stepPhysics = (now, isRaf) => {
           if (cancelled) return;
-          const dt = Math.min((now - lastTime) / 1000, 0.05);
+          const elapsed = (now - lastTime) / 1000;
+          if (elapsed <= 0.0005) return;
+          // Catch up smoothly in <= 50ms sub-steps if a frame was delayed
+          let rem = Math.min(elapsed, 0.2);
+          while (rem > 0.0005) {
+            const dt = Math.min(rem, 0.05);
+            sim.step(dt);
+            rem -= dt;
+          }
           lastTime = now;
 
-          sim.step(dt);
           const snap = JSON.parse(sim.get_snapshot_json());
           snapshotRef.current = snap;
 
-          if (now - lastUiSync >= 50) {
+          if (now - lastUiSync >= (document.hidden ? 120 : 50)) {
             setSnapshot(snap);
             lastUiSync = now;
           }
 
-          frameCount++;
-          if (now - fpsTimer >= 500) {
-            setFps(Math.round((frameCount * 1000) / (now - fpsTimer)));
-            frameCount = 0;
-            fpsTimer = now;
+          if (isRaf) {
+            frameCount++;
+            if (now - fpsTimer >= 500) {
+              setFps(Math.round((frameCount * 1000) / (now - fpsTimer)));
+              frameCount = 0;
+              fpsTimer = now;
+            }
           }
+        };
 
+        const tick = (now) => {
+          if (cancelled) return;
+          stepPhysics(now, true);
           rafId = requestAnimationFrame(tick);
         };
+
+        // Background Web Worker ticker (40 Hz) keeps physics & PLC sensors/actuators running
+        // at full real-time speed even when Chrome is minimized or behind GX Works3!
+        const stopBgSim = createWorkerInterval(() => {
+          const now = performance.now();
+          if (document.hidden || now - lastTime >= 40) {
+            stepPhysics(now, false);
+          }
+        }, 25);
+        stopBgSimRef = stopBgSim;
 
         rafId = requestAnimationFrame(tick);
       } catch (err) {
@@ -913,11 +951,13 @@ export default function App() {
       }
     }
 
+    let stopBgSimRef = null;
     boot();
 
     return () => {
       cancelled = true;
       cancelAnimationFrame(rafId);
+      if (stopBgSimRef) stopBgSimRef();
       if (simRef.current) {
         simRef.current.free();
         simRef.current = null;
