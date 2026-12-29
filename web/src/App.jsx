@@ -489,6 +489,22 @@ export default function App() {
   // External PLC (Mitsubishi FX5U TCP/IP) & I/O Studio Modal + Bi-Directional Sync
   // plcSyncMode: 'sim_to_plc' (Sim mirrors X/Y/D -> FX5U) | 'plc_to_sim' (FX5U Y/D drives Sim & reads X/D100) | 'off'
   const [plcModalOpen, setPlcModalOpen] = useState(false);
+  const [autoRefillMag, setAutoRefillMag] = useState(() => {
+    try {
+      return localStorage.getItem('initial_wcs_auto_refill_mag') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const autoRefillMagRef = useRef(autoRefillMag);
+  useEffect(() => {
+    autoRefillMagRef.current = autoRefillMag;
+    try {
+      localStorage.setItem('initial_wcs_auto_refill_mag', autoRefillMag ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [autoRefillMag]);
   const [plcConfig, setPlcConfig] = useState(() => loadPlcConfig());
 
   // Accurate real-time Online / Offline presence heartbeat (20s interval + instant offline on tab hide/close)
@@ -972,7 +988,15 @@ export default function App() {
           }
           lastTime = now;
 
-          const snap = JSON.parse(sim.get_snapshot_json());
+          let snap = JSON.parse(sim.get_snapshot_json());
+          if (
+            autoRefillMagRef.current &&
+            (snap.magazine_stack?.length ?? 0) === 0 &&
+            (snap.mag_pusher_pos ?? 0) <= 0.08
+          ) {
+            sim.refill_magazine();
+            snap = JSON.parse(sim.get_snapshot_json());
+          }
           snapshotRef.current = snap;
 
           if (now - lastUiSync >= (document.hidden ? 120 : 50)) {
@@ -1412,6 +1436,8 @@ export default function App() {
                 plcSyncStatus={plcSyncStatus}
                 onSelectOpMode={selectOperationMode}
                 onOpenPlcModal={openGatewaysPage}
+                autoRefillMag={autoRefillMag}
+                onToggleAutoRefillMag={setAutoRefillMag}
               />
             ) : activeTab === 'telemetry' ? (
               <TelemetryPanel

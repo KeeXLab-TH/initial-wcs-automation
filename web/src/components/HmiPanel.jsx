@@ -23,6 +23,8 @@ export default function HmiPanel({
   plcSyncStatus,
   onSelectOpMode,
   onOpenPlcModal,
+  autoRefillMag = false,
+  onToggleAutoRefillMag,
 }) {
   const state = snapshot?.state || 'IDLE';
   const isAuto = snapshot?.is_auto ?? true;
@@ -320,6 +322,17 @@ export default function HmiPanel({
             </button>
           </div>
         )}
+
+        <label className="toggle-inline" style={{ marginBottom: 8 }}>
+          <input
+            id="auto-refill-magazine"
+            name="autoRefillMagazine"
+            type="checkbox"
+            checked={autoRefillMag}
+            onChange={(e) => onToggleAutoRefillMag?.(e.target.checked)}
+          />
+          <span>เติม Magazine อัตโนมัติเมื่อชิ้นงานหมด</span>
+        </label>
 
         <div className="utility-row">
           <button type="button" className="util-btn" onClick={controls.refillMagazine}>
