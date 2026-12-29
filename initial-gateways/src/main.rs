@@ -1192,13 +1192,44 @@ fn handle_client(
     write_http(&mut stream, "200 OK", "application/json; charset=utf-8", resp_json.as_bytes());
 }
 
+#[repr(C)]
+struct WinRect {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
+
+extern "system" {
+    fn SystemParametersInfoW(ui_action: u32, ui_param: u32, pv_param: *mut WinRect, f_win_ini: u32) -> i32;
+}
+
+fn center_window_on_work_area(window: &tao::window::Window) {
+    let win_size = window.outer_size();
+    let mut rect = WinRect { left: 0, top: 0, right: 0, bottom: 0 };
+    let ok = unsafe { SystemParametersInfoW(0x0030, 0, &mut rect, 0) } != 0;
+    if ok && rect.right > rect.left && rect.bottom > rect.top {
+        let work_w = rect.right - rect.left;
+        let work_h = rect.bottom - rect.top;
+        let x = rect.left + (work_w - win_size.width as i32) / 2;
+        let y = rect.top + (work_h - win_size.height as i32) / 2;
+        window.set_outer_position(PhysicalPosition::new(x.max(rect.left), y.max(rect.top)));
+    } else if let Some(mon) = window.current_monitor().or_else(|| window.primary_monitor()) {
+        let mon_pos = mon.position();
+        let mon_size = mon.size();
+        let x = mon_pos.x + (mon_size.width as i32 - win_size.width as i32) / 2;
+        let y = mon_pos.y + (mon_size.height as i32 - win_size.height as i32) / 2;
+        window.set_outer_position(PhysicalPosition::new(x.max(mon_pos.x), y.max(mon_pos.y)));
+    }
+}
+
 fn run_native_window(machine: Arc<Mutex<telemetry::MachineInfo>>) {
     let event_loop = EventLoop::new();
 
     let mut wb = WindowBuilder::new()
         .with_title(format!("Initial Gateways v.{} — Industrial PLC Runtime", APP_VERSION))
-        .with_inner_size(LogicalSize::new(1160.0, 740.0))
-        .with_min_inner_size(LogicalSize::new(960.0, 640.0))
+        .with_inner_size(LogicalSize::new(1120.0, 690.0))
+        .with_min_inner_size(LogicalSize::new(940.0, 620.0))
         .with_visible(false)
         .with_resizable(true);
 
@@ -1208,16 +1239,10 @@ fn run_native_window(machine: Arc<Mutex<telemetry::MachineInfo>>) {
 
     let window = wb.build(&event_loop).expect("Failed to create native window");
 
-    // Center window dead-center on the primary/current monitor BEFORE showing it (zero flicker!)
-    if let Some(mon) = window.current_monitor().or_else(|| window.primary_monitor()) {
-        let mon_pos = mon.position();
-        let mon_size = mon.size();
-        let win_size = window.outer_size();
-        let x = mon_pos.x + (mon_size.width as i32 - win_size.width as i32) / 2;
-        let y = mon_pos.y + (mon_size.height as i32 - win_size.height as i32) / 2;
-        window.set_outer_position(PhysicalPosition::new(x.max(mon_pos.x), y.max(mon_pos.y)));
-    }
+    // Center strictly inside Windows Work Area (excluding Taskbar) before & after showing!
+    center_window_on_work_area(&window);
     window.set_visible(true);
+    center_window_on_work_area(&window);
 
     // Store WebView2 profile in LocalAppData\InitialGateways so it works cleanly even when running as Administrator
     let mut web_ctx = wry::WebContext::new(

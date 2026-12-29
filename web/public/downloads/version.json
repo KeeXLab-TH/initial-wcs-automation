@@ -1,7 +1,7 @@
 {
-  "version": "1.6.1",
-  "fileName": "Initial Gateways v.1.6.1.exe",
+  "version": "1.6.2",
+  "fileName": "Initial Gateways v.1.6.2.exe",
   "releasedAt": "2026-12-29",
   "downloadUrl": "https://initial-wcs.vercel.app/downloads/Initial_Gateways.exe",
-  "notes": "เพิ่มความเร็วตอนเปิดโปรแกรมเร็วขึ้นกว่า 20 เท่า (กดปุ๊บขึ้นปั๊บใน ~150ms!) โดยย้ายการสแกนการ์ดแลนและ MX Component ไปทำงานเบื้องหลังทั้งหมด"
+  "notes": "คำนวณกึ่งกลางหน้าจอจากพื้นที่ใช้งานจริง (Win32 Work Area ไม่รวม Taskbar) และปรับขนาดสมดุล 1120x690 ให้หน้าต่างอยู่กลางจอเป๊ะทั้งแนวนอนและแนวตั้ง"
 }
