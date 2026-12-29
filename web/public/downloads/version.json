@@ -1,7 +1,7 @@
 {
-  "version": "1.8.2",
-  "fileName": "Initial Gateways v.1.8.2.exe",
+  "version": "1.8.3",
+  "fileName": "Initial Gateways v.1.8.3.exe",
   "releasedAt": "2026-12-29",
   "downloadUrl": "https://initial-wcs.vercel.app/downloads/Initial_Gateways.exe",
-  "notes": "ทำความสะอาดหน้าล็อกอิน Admin Console นำข้อความรายละเอียดและแถบข้อมูลเครื่องออกให้ดูเรียบและเป็นส่วนตัวมากขึ้น"
+  "notes": "รองรับดูผู้ใช้งานออนไลน์จากทั้งเว็บ (Web) และแอป Initial Gateways (.exe) แบบเรียลไทม์ในหน้า Admin Console พร้อมตัวกรองแยกช่องทาง"
 }

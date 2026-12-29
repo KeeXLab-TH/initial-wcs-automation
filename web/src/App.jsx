@@ -28,6 +28,8 @@ import {
   fetchAllProjects,
   heartbeatUserPresence,
   setUserOffline,
+  heartbeatWebDevice,
+  beaconWebDeviceOffline,
 } from './firebase.js';
 import {
   DEFAULT_BUILTIN_PROJECT,
@@ -391,6 +393,45 @@ export default function App() {
       window.removeEventListener('beforeunload', onUnload);
     };
   }, [authUser?.uid, activeProject?.id, plcModalOpen, adminModalOpen, guideModalOpen]);
+
+  // Unified Real-time Web Visitor Presence (runs even BEFORE login, synced with Admin Console on Web & Desktop App!)
+  useEffect(() => {
+    const sendWebBeat = (isOnline = true) => {
+      heartbeatWebDevice({
+        online: isOnline,
+        userProfile,
+        authUser,
+        page: window.location.pathname || '/',
+      });
+    };
+    if (document.visibilityState === 'visible') {
+      sendWebBeat(true);
+    }
+    const id = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        sendWebBeat(true);
+      }
+    }, 25000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        sendWebBeat(true);
+      } else {
+        beaconWebDeviceOffline();
+      }
+    };
+    const onUnload = () => {
+      beaconWebDeviceOffline();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onUnload);
+    window.addEventListener('beforeunload', onUnload);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onUnload);
+      window.removeEventListener('beforeunload', onUnload);
+    };
+  }, [authUser, userProfile, activeProject?.id, plcModalOpen, adminModalOpen, guideModalOpen]);
 
   // Show gorgeous 5-second Welcome Popup once per login session!
   useEffect(() => {

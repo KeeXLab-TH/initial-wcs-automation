@@ -501,3 +501,190 @@ export async function updateProject(id, patch) {
 export async function removeProject(id) {
   await deleteDoc(doc(db, 'projects', id));
 }
+
+// ===== Unified Real-Time Device & Web Visitor Presence (gateway_devices) =====
+// Shared between Web App (source: 'web') and Initial Gateways .exe (source: 'desktop')
+// Always upserts 1 compact doc per browser (~260 bytes) — zero log bloat!
+export const DEVICE_ONLINE_TIMEOUT_MS = 65_000;
+const WEB_DEVICE_KEY = 'initial_wcs_web_dev_id';
+const WEB_IP_CACHE_KEY = 'initial_wcs_web_ip';
+const FIRESTORE_DEVICES_REST =
+  'https://firestore.googleapis.com/v1/projects/initial-wcs-automation/databases/(default)/documents/gateway_devices';
+
+export function getOrCreateWebDeviceId() {
+  try {
+    let id = localStorage.getItem(WEB_DEVICE_KEY);
+    if (!id) {
+      const rand = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      id = `web_${rand}`;
+      localStorage.setItem(WEB_DEVICE_KEY, id);
+    }
+    return id;
+  } catch {
+    return `web_${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
+
+export function detectWebClientInfo() {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
+  let browser = 'Browser';
+  if (/Edg\//i.test(ua)) browser = 'Edge';
+  else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+  else if (/Chrome\//i.test(ua) && !/Edg\//i.test(ua)) browser = 'Chrome';
+  else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+  else if (/Safari\//i.test(ua)) browser = 'Safari';
+
+  let os = 'Unknown OS';
+  if (/Windows/i.test(ua)) os = 'Windows';
+  else if (/iPhone|iPad|iPod/i.test(ua)) os = /iPad/i.test(ua) ? 'iPadOS' : 'iOS';
+  else if (/Android/i.test(ua)) os = 'Android';
+  else if (/Mac OS X|Macintosh/i.test(ua)) os = 'macOS';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+
+  let form = 'Desktop';
+  if (/iPad|Tablet/i.test(ua)) form = 'Tablet';
+  else if (/Mobi|Android|iPhone/i.test(ua)) form = 'Mobile';
+
+  const screenTag =
+    typeof window !== 'undefined' && window.screen
+      ? `${window.screen.width}×${window.screen.height}`
+      : 'Web';
+
+  return {
+    hostname: `${browser} · ${os} (${form})`,
+    mac: `Web · ${screenTag}`,
+    adapter: `${browser} (${form})`,
+  };
+}
+
+let ipFetchPromise = null;
+export async function resolvePublicIpOnce() {
+  try {
+    const cached = sessionStorage.getItem(WEB_IP_CACHE_KEY);
+    if (cached) return cached;
+  } catch {
+    // ignore
+  }
+  if (!ipFetchPromise) {
+    ipFetchPromise = (async () => {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 2500);
+        const res = await fetch('https://api.ipify.org?format=json', { signal: ctrl.signal });
+        clearTimeout(t);
+        const data = await res.json();
+        const ip = data?.ip || '—';
+        try {
+          sessionStorage.setItem(WEB_IP_CACHE_KEY, ip);
+        } catch {
+          // ignore
+        }
+        return ip;
+      } catch {
+        return '—';
+      }
+    })();
+  }
+  return ipFetchPromise;
+}
+
+export async function heartbeatWebDevice({
+  online = true,
+  userProfile = null,
+  authUser = null,
+  page = '',
+} = {}) {
+  const id = getOrCreateWebDeviceId();
+  const info = detectWebClientInfo();
+  const ip = await resolvePublicIpOnce();
+  const email = userProfile?.email || authUser?.email || '';
+  const displayName =
+    userProfile?.displayName ||
+    authUser?.displayName ||
+    (email ? email.split('@')[0] : 'ผู้เยี่ยมชม (ยังไม่ล็อกอิน)');
+  const currentPage = page || (typeof window !== 'undefined' ? window.location.pathname : '/');
+
+  try {
+    await setDoc(
+      doc(db, 'gateway_devices', id),
+      {
+        source: 'web',
+        hostname: info.hostname,
+        osUser: displayName,
+        userEmail: email,
+        ip,
+        mac: info.mac,
+        adapter: info.adapter,
+        appVersion: 'Web',
+        page: currentPage,
+        online: Boolean(online),
+        softPlcRunning: false,
+        lastSeenMs: Date.now(),
+      },
+      { merge: true }
+    );
+  } catch {
+    // ignore offline/network errors
+  }
+}
+
+export function beaconWebDeviceOffline() {
+  const id = getOrCreateWebDeviceId();
+  const nowMs = Date.now();
+  const url = `${FIRESTORE_DEVICES_REST}/${encodeURIComponent(id)}?updateMask.fieldPaths=online&updateMask.fieldPaths=lastSeenMs`;
+  try {
+    fetch(url, {
+      method: 'PATCH',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fields: {
+          online: { booleanValue: false },
+          lastSeenMs: { integerValue: String(nowMs) },
+        },
+      }),
+    }).catch(() => {});
+  } catch {
+    // ignore
+  }
+}
+
+export function isGatewayDeviceOnline(dev, nowMs = Date.now()) {
+  if (!dev || !dev.online || !dev.lastSeenMs) return false;
+  return nowMs - Number(dev.lastSeenMs) <= DEVICE_ONLINE_TIMEOUT_MS;
+}
+
+export function subscribeGatewayDevices(onUpdate, onError) {
+  return onSnapshot(
+    collection(db, 'gateway_devices'),
+    (snap) => {
+      const list = snap.docs.map((d) => {
+        const data = d.data() || {};
+        return {
+          id: d.id,
+          source: data.source || (d.id.startsWith('web_') ? 'web' : 'desktop'),
+          hostname: data.hostname || 'UNKNOWN',
+          osUser: data.osUser || '—',
+          userEmail: data.userEmail || '',
+          ip: data.ip || '—',
+          mac: data.mac || '—',
+          adapter: data.adapter || 'Ethernet',
+          appVersion: data.appVersion || '—',
+          page: data.page || '',
+          online: Boolean(data.online),
+          softPlcRunning: Boolean(data.softPlcRunning),
+          lastSeenMs: Number(data.lastSeenMs || 0),
+        };
+      });
+      onUpdate?.(list);
+    },
+    (err) => {
+      onError?.(err);
+    }
+  );
+}
+
+export async function removeGatewayDevice(id) {
+  if (!id) return;
+  await deleteDoc(doc(db, 'gateway_devices', id));
+}

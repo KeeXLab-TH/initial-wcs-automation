@@ -1466,11 +1466,13 @@
 
             <div class="card" style="flex:1; min-height:0; padding:13px 15px;">
               <div class="card-hd" style="margin-bottom:9px; flex-wrap:wrap;">
-                <div class="card-title">รายชื่อเครื่องคอมพิวเตอร์ที่ใช้งาน Initial Gateways</div>
+                <div class="card-title">ผู้ใช้งานออนไลน์ทั้งหมด (เว็บ + แอป Initial Gateways)</div>
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                  <input id="admSearch" class="mini-in" style="width:185px;height:29px;" placeholder="ค้นหาชื่อเครื่อง / IP / MAC..." oninput="renderAdminDevices()" />
+                  <input id="admSearch" class="mini-in" style="width:175px;height:29px;" placeholder="ค้นหาเครื่อง / ผู้ใช้ / IP / MAC..." oninput="renderAdminDevices()" />
                   <button class="splc-preset" id="admFltAll" onclick="setAdmFilter('all')" style="background:#1b8ff5;color:#fff;border-color:transparent;">ทั้งหมด</button>
                   <button class="splc-preset" id="admFltOn" onclick="setAdmFilter('online')">ออนไลน์</button>
+                  <button class="splc-preset" id="admFltWeb" onclick="setAdmFilter('web')">เว็บ (Web)</button>
+                  <button class="splc-preset" id="admFltApp" onclick="setAdmFilter('desktop')">แอป (.exe)</button>
                   <button class="splc-preset" id="admFltOff" onclick="setAdmFilter('offline')">ออฟไลน์</button>
                   <button class="btn btn-ghost btn-sm" onclick="fetchAdminDevices()">รีเฟรช</button>
                   <button class="btn btn-danger btn-sm" onclick="adminConsoleLogout()">ออกจากระบบ</button>
@@ -1481,16 +1483,17 @@
                   <thead>
                     <tr>
                       <th>สถานะ</th>
-                      <th>ชื่อเครื่อง (Hostname)</th>
+                      <th>ช่องทาง</th>
+                      <th>เครื่อง / ผู้ใช้งาน</th>
                       <th>IP Address</th>
-                      <th>MAC Address</th>
-                      <th>เวอร์ชัน / SoftPLC</th>
+                      <th>MAC / จอแสดงผล</th>
+                      <th>หน้าเว็บ / เวอร์ชัน</th>
                       <th>เห็นล่าสุด</th>
                       <th style="text-align:right;">จัดการ</th>
                     </tr>
                   </thead>
                   <tbody id="admDeviceTbody">
-                    <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">กำลังโหลดข้อมูลเครื่องจาก Firebase...</td></tr>
+                    <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px;">กำลังโหลดข้อมูลจาก Firebase...</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -1502,7 +1505,7 @@
 
       <footer class="footbar">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span>Initial Gateways <strong id="footVer">v.1.8.2</strong> · Multi-PLC + FX5U SoftPLC</span>
+          <span>Initial Gateways <strong id="footVer">v.1.8.3</strong> · Multi-PLC + FX5U SoftPLC</span>
           <button class="upd-foot-btn" id="btnCheckUpd" onclick="checkForUpdates(true)">เช็คอัปเดต</button>
         </div>
         <span>พัฒนาโดย <a class="author-link" href="https://keexlab-th.github.io/" onclick="openExternalUrl(event, 'https://keexlab-th.github.io/')">ธนภูมิ แดงประดับ</a></span>
@@ -2439,17 +2442,22 @@
         const now = Date.now();
         admDevices = docs.map(doc => {
           const f = doc.fields || {};
+          const docId = doc.name.split('/').pop();
           const lastSeenMs = fsVal(f, 'lastSeenMs', 0);
           const rawOnline = !!fsVal(f, 'online', false);
           const isOnline = rawOnline && (now - lastSeenMs <= 65000);
+          const source = fsVal(f, 'source', docId.startsWith('web_') ? 'web' : 'desktop');
           return {
-            id: doc.name.split('/').pop(),
+            id: docId,
+            source,
             hostname: fsVal(f, 'hostname', 'UNKNOWN'),
             osUser: fsVal(f, 'osUser', '—'),
+            userEmail: fsVal(f, 'userEmail', ''),
             ip: fsVal(f, 'ip', '—'),
             mac: fsVal(f, 'mac', '—'),
-            adapter: fsVal(f, 'adapter', 'Ethernet'),
-            appVersion: fsVal(f, 'appVersion', '—'),
+            adapter: fsVal(f, 'adapter', source === 'web' ? 'Web Browser' : 'Ethernet'),
+            appVersion: fsVal(f, 'appVersion', source === 'web' ? 'Web' : '—'),
+            page: fsVal(f, 'page', ''),
             softPlcRunning: !!fsVal(f, 'softPlcRunning', false),
             plcCount: fsVal(f, 'plcCount', 0),
             lastSeenMs,
@@ -2464,7 +2472,7 @@
 
     function setAdmFilter(mode) {
       admFilter = mode;
-      [['All','all'], ['On','online'], ['Off','offline']].forEach(([k, m]) => {
+      [['All','all'], ['On','online'], ['Web','web'], ['App','desktop'], ['Off','offline']].forEach(([k, m]) => {
         const el = document.getElementById('admFlt' + k);
         if (!el) return;
         const act = m === mode;
@@ -2512,8 +2520,10 @@
       const rows = admDevices.filter(x => {
         if (admFilter === 'online' && !x.isOnline) return false;
         if (admFilter === 'offline' && x.isOnline) return false;
+        if (admFilter === 'web' && x.source !== 'web') return false;
+        if (admFilter === 'desktop' && x.source !== 'desktop') return false;
         if (q) {
-          const hay = `${x.hostname} ${x.osUser} ${x.ip} ${x.mac} ${x.appVersion}`.toLowerCase();
+          const hay = `${x.hostname} ${x.osUser} ${x.userEmail} ${x.ip} ${x.mac} ${x.page} ${x.appVersion}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -2521,26 +2531,31 @@
 
       const tbody = document.getElementById('admDeviceTbody');
       if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">ไม่พบเครื่องที่ตรงตามเงื่อนไข</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px;">ไม่พบเครื่องหรือผู้ใช้งานที่ตรงตามเงื่อนไข</td></tr>';
         return;
       }
       tbody.innerHTML = rows.map(d => {
         const isMe = myMachineInfo && d.id === myMachineInfo.machineId;
+        const isWeb = d.source === 'web';
+        const srcBadge = isWeb
+          ? '<span class="adm-chip" style="background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;">🌐 Web</span>'
+          : '<span class="adm-chip" style="background:#fff7ed;color:#c2410c;border-color:#fed7aa;">💻 App</span>';
+        const detailCol = isWeb
+          ? `<div style="font-weight:700;color:var(--navy);font-size:11.5px;">${d.page || '/'}</div><div style="font-size:10.5px;color:var(--muted);">Initial WCS Web</div>`
+          : `<div style="font-weight:800;">v.${d.appVersion}</div><div style="font-size:10.5px;color:${d.softPlcRunning ? 'var(--green)' : 'var(--muted)'};">SoftPLC: ${d.softPlcRunning ? 'ON' : 'OFF'} · ${d.plcCount} PLC</div>`;
         return `
           <tr>
             <td><span class="st-pill ${d.isOnline ? 'on' : 'off'}">${d.isOnline ? '● ออนไลน์' : '○ ออฟไลน์'}</span></td>
+            <td>${srcBadge}</td>
             <td>
               <div style="font-weight:800;color:var(--navy);display:flex;align-items:center;gap:5px;">
                 ${d.hostname} ${isMe ? '<span class="adm-chip me">เครื่องนี้</span>' : ''}
               </div>
-              <div style="font-size:10.5px;color:var(--muted);">${d.osUser} · ${d.adapter}</div>
+              <div style="font-size:10.5px;color:var(--muted);">${d.osUser}${d.userEmail ? ' · ' + d.userEmail : ''}</div>
             </td>
             <td><span class="adm-chip" onclick="copyText('${d.ip}','IP')">${d.ip}</span></td>
             <td><span class="adm-chip mac" onclick="copyText('${d.mac}','MAC')">${d.mac}</span></td>
-            <td>
-              <div style="font-weight:800;">v.${d.appVersion}</div>
-              <div style="font-size:10.5px;color:${d.softPlcRunning ? 'var(--green)' : 'var(--muted)'};">SoftPLC: ${d.softPlcRunning ? 'ON' : 'OFF'} · ${d.plcCount} PLC</div>
-            </td>
+            <td>${detailCol}</td>
             <td style="font-size:11.5px;color:var(--muted);white-space:nowrap;">${fmtAgo(d.lastSeenMs)}</td>
             <td style="text-align:right;">
               <button class="btn btn-danger btn-sm" style="height:26px;padding:0 9px;font-size:11px;" onclick="deleteAdminDevice('${d.id}','${d.hostname}')">ลบ</button>

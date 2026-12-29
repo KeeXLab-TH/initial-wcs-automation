@@ -16,6 +16,8 @@ import {
   Check,
   Copy,
   Radio,
+  Monitor,
+  Globe,
 } from 'lucide-react';
 import {
   EXPIRY_OPTIONS,
@@ -32,6 +34,10 @@ import {
   createProject,
   updateProject,
   removeProject,
+  subscribeGatewayDevices,
+  isGatewayDeviceOnline,
+  removeGatewayDevice,
+  getOrCreateWebDeviceId,
 } from '../firebase.js';
 
 const STATION_MODELS = [
@@ -56,8 +62,9 @@ export default function AdminConsoleModal({
   currentUser,
   onSelectProject,
 }) {
-  const [tab, setTab] = useState('users'); // 'users' | 'projects'
+  const [tab, setTab] = useState('users'); // 'users' | 'devices' | 'projects'
   const [users, setUsers] = useState([]);
+  const [devices, setDevices] = useState([]);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(false);
   const [errMsg, setErrMsg] = useState('');
@@ -66,10 +73,13 @@ export default function AdminConsoleModal({
   // Filters & per-user expiry selection draft
   const [userSearch, setUserSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all'); // all | online | pending | active | admin | instructor | student
+  const [deviceSearch, setDeviceSearch] = useState('');
+  const [deviceFilter, setDeviceFilter] = useState('all'); // all | online | web | desktop | offline
   const [projSearch, setProjSearch] = useState('');
   const [pendingExpiryDraft, setPendingExpiryDraft] = useState({}); // { [uid]: '30d' }
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [copiedUid, setCopiedUid] = useState(null);
+  const myWebDevId = useMemo(() => getOrCreateWebDeviceId(), []);
 
   // New Project form
   const [showNewProj, setShowNewProj] = useState(false);
@@ -113,14 +123,18 @@ export default function AdminConsoleModal({
   useEffect(() => {
     if (!open) return;
     loadData();
-    // Subscribe live to Firestore users collection for instant Online/Offline presence updates
-    const unsub = subscribeAllUsers((liveList) => {
+    // Subscribe live to Firestore users & unified gateway_devices (Web + Desktop App)
+    const unsubUsers = subscribeAllUsers((liveList) => {
       setUsers(liveList);
     });
-    // Tick every 5s so stale heartbeats (>45s) immediately flip to Offline accurately
+    const unsubDevices = subscribeGatewayDevices((liveDevs) => {
+      setDevices(liveDevs);
+    });
+    // Tick every 5s so stale heartbeats immediately flip to Offline accurately
     const tick = setInterval(() => setNowMs(Date.now()), 5000);
     return () => {
-      unsub?.();
+      unsubUsers?.();
+      unsubDevices?.();
       clearInterval(tick);
     };
   }, [open, loadData]);
@@ -150,6 +164,36 @@ export default function AdminConsoleModal({
     () => users.filter((u) => isUserOnline(u, nowMs)).length,
     [users, nowMs]
   );
+
+  const onlineDevicesCount = useMemo(
+    () => devices.filter((d) => isGatewayDeviceOnline(d, nowMs)).length,
+    [devices, nowMs]
+  );
+
+  const filteredDevices = useMemo(() => {
+    const q = deviceSearch.trim().toLowerCase();
+    return devices
+      .map((d) => ({ ...d, isOnline: isGatewayDeviceOnline(d, nowMs) }))
+      .filter((d) => {
+        if (deviceFilter === 'online' && !d.isOnline) return false;
+        if (deviceFilter === 'offline' && d.isOnline) return false;
+        if (deviceFilter === 'web' && d.source !== 'web') return false;
+        if (deviceFilter === 'desktop' && d.source !== 'desktop') return false;
+        if (!q) return true;
+        const hay = `${d.hostname} ${d.osUser} ${d.userEmail} ${d.ip} ${d.mac} ${d.page} ${d.appVersion}`.toLowerCase();
+        return hay.includes(q);
+      })
+      .sort((a, b) => Number(b.isOnline) - Number(a.isOnline) || b.lastSeenMs - a.lastSeenMs);
+  }, [devices, deviceSearch, deviceFilter, nowMs]);
+
+  const handleDeleteDevice = async (d) => {
+    try {
+      await removeGatewayDevice(d.id);
+      flashToast(`ลบข้อมูลเครื่อง ${d.hostname} แล้ว`);
+    } catch (err) {
+      setErrMsg(err?.message || 'ลบข้อมูลเครื่องไม่สำเร็จ');
+    }
+  };
 
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
@@ -323,6 +367,14 @@ export default function AdminConsoleModal({
             </button>
             <button
               type="button"
+              className={`plc-mode-btn ${tab === 'devices' ? 'active' : ''}`}
+              onClick={() => setTab('devices')}
+            >
+              <Monitor size={14} />
+              <span>ออนไลน์สด ({onlineDevicesCount}/{devices.length})</span>
+            </button>
+            <button
+              type="button"
               className={`plc-mode-btn ${tab === 'projects' ? 'active' : ''}`}
               onClick={() => setTab('projects')}
             >
@@ -372,8 +424,8 @@ export default function AdminConsoleModal({
                 <Radio size={18} />
               </div>
               <div>
-                <span className="admin-kpi-label">ออนไลน์ตอนนี้</span>
-                <strong className="admin-kpi-val mono">{onlineCount} / {users.length}</strong>
+                <span className="admin-kpi-label">ออนไลน์ (เว็บ + แอป)</span>
+                <strong className="admin-kpi-val mono">{onlineDevicesCount} / {devices.length}</strong>
               </div>
             </div>
             <div className="admin-kpi-card">
@@ -754,6 +806,131 @@ export default function AdminConsoleModal({
                       </div>
                     ))}
                   </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* TAB 2: UNIFIED LIVE DEVICES (WEB VISITORS + GATEWAY .EXE) */}
+          {tab === 'devices' && (
+            <section className="admin-card">
+              <div className="admin-toolbar">
+                <div className="admin-search">
+                  <Search size={14} />
+                  <input
+                    type="text"
+                    value={deviceSearch}
+                    onChange={(e) => setDeviceSearch(e.target.value)}
+                    placeholder="ค้นหาชื่อเครื่อง, ผู้ใช้, IP, MAC, หน้าเว็บ..."
+                  />
+                </div>
+                <div className="plc-filter-pills">
+                  {[
+                    { id: 'all', label: `ทั้งหมด (${devices.length})` },
+                    { id: 'online', label: `ออนไลน์ (${onlineDevicesCount})` },
+                    { id: 'web', label: `เว็บ (${devices.filter((d) => d.source === 'web').length})` },
+                    { id: 'desktop', label: `แอป .exe (${devices.filter((d) => d.source === 'desktop').length})` },
+                    { id: 'offline', label: 'ออฟไลน์' },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className={`plc-filter-pill ${deviceFilter === f.id ? 'active' : ''}`}
+                      onClick={() => setDeviceFilter(f.id)}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="admin-table-wrap">
+                {filteredDevices.length === 0 ? (
+                  <div className="plc-empty-row">ไม่พบเครื่องหรือผู้ใช้งานออนไลน์ที่ตรงตามเงื่อนไข</div>
+                ) : (
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>สถานะ</th>
+                        <th>ช่องทาง</th>
+                        <th>เครื่อง / ผู้ใช้งาน</th>
+                        <th>IP Address</th>
+                        <th>MAC / จอแสดงผล</th>
+                        <th>หน้าเว็บ / เวอร์ชัน</th>
+                        <th>เห็นล่าสุด</th>
+                        <th style={{ textAlign: 'right' }}>จัดการ</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredDevices.map((d) => {
+                        const isMe = d.id === myWebDevId;
+                        const isWeb = d.source === 'web';
+                        return (
+                          <tr key={d.id}>
+                            <td>
+                              <span className={`admin-presence-pill ${d.isOnline ? 'online' : 'offline'}`}>
+                                <span className="admin-presence-dot" />
+                                <span>{d.isOnline ? 'ออนไลน์' : 'ออฟไลน์'}</span>
+                              </span>
+                            </td>
+                            <td>
+                              <span className={`admin-src-pill ${isWeb ? 'src-web' : 'src-app'}`}>
+                                {isWeb ? <Globe size={12} /> : <Monitor size={12} />}
+                                <span>{isWeb ? 'Web' : 'Gateway .exe'}</span>
+                              </span>
+                            </td>
+                            <td>
+                              <div className="admin-dev-host">
+                                <strong>{d.hostname}</strong>
+                                {isMe && <span className="admin-me-badge">เครื่องนี้</span>}
+                              </div>
+                              <div className="admin-dev-sub">
+                                {d.osUser}
+                                {d.userEmail ? ` · ${d.userEmail}` : ''}
+                              </div>
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className="admin-copy-chip mono"
+                                onClick={() => handleCopyEmail(d.id, d.ip)}
+                                title="คลิกเพื่อคัดลอก IP"
+                              >
+                                <span>{d.ip}</span>
+                                <Copy size={11} />
+                              </button>
+                            </td>
+                            <td className="mono" style={{ fontSize: 12, color: '#475569' }}>
+                              {d.mac}
+                            </td>
+                            <td>
+                              {isWeb ? (
+                                <span className="admin-page-pill mono">{d.page || '/'}</span>
+                              ) : (
+                                <div className="admin-dev-sub">
+                                  <strong style={{ color: '#0f2d5c' }}>v.{d.appVersion}</strong>
+                                  <span> · SoftPLC: {d.softPlcRunning ? 'ON' : 'OFF'}</span>
+                                </div>
+                              )}
+                            </td>
+                            <td style={{ fontSize: 12, color: '#64748b', whiteSpace: 'nowrap' }}>
+                              {formatLastSeen(d.lastSeenMs, nowMs)}
+                            </td>
+                            <td style={{ textAlign: 'right' }}>
+                              <button
+                                type="button"
+                                className="plc-hub-del"
+                                onClick={() => handleDeleteDevice(d)}
+                                title="ลบรายการเครื่องนี้"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 )}
               </div>
             </section>
