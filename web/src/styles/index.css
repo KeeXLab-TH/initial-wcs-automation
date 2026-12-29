@@ -10859,36 +10859,678 @@ textarea {
 }
 
 
-/* ===== Dedicated Connection Tab & Clean Focus Ring ===== */
-.plc-mode-btn:focus {
+/* ===== Dedicated Connection Dashboard & Upgraded Monitor I/O ===== */
+.plc-mode-btn:focus,
+.plc-ping-full:focus,
+.plc-conn-hero-test:focus,
+.testio-bit-tile:focus {
   outline: none;
 }
-.plc-mode-btn:focus-visible {
+.plc-mode-btn:focus-visible,
+.plc-ping-full:focus-visible,
+.plc-conn-hero-test:focus-visible {
   box-shadow: 0 0 0 3px rgba(27, 143, 245, 0.25);
 }
+
 .plc-conn-page {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 6px 4px;
-  max-width: 960px;
+  gap: 16px;
+  padding: 4px 2px 12px;
+  max-width: 1240px;
   width: 100%;
   margin: 0 auto;
 }
+
+/* Top Live Topology Hero Banner */
+.plc-conn-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 16px 22px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #0f2d5c 0%, #154584 55%, #1b78d6 100%);
+  color: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 45, 92, 0.16);
+}
+.plc-conn-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.plc-conn-hero-emblem {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+.plc-conn-hero-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.plc-conn-hero-title h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffffff;
+}
+.plc-conn-hero-sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.82);
+}
+.plc-conn-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+.plc-conn-live-pill.st-ready {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #a7f3d0;
+}
+.plc-conn-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fbbf24;
+}
+.plc-conn-live-pill.st-ready .plc-conn-live-dot {
+  background: #34d399;
+  box-shadow: 0 0 8px #34d399;
+}
+
+/* 3-Node Topology Pipeline */
+.plc-conn-topo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.plc-topo-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+.plc-topo-node.ok {
+  background: rgba(16, 185, 129, 0.24);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+.plc-topo-node.warn {
+  background: rgba(251, 146, 60, 0.26);
+  border: 1px solid rgba(253, 186, 116, 0.5);
+}
+.plc-topo-link {
+  width: 24px;
+  height: 2px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.3);
+}
+.plc-topo-link.ok {
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+}
+.plc-topo-link.warn {
+  background: #fb923c;
+}
+.plc-conn-hero-test {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: #ffffff;
+  color: #0f2d5c;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.plc-conn-hero-test:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+}
+
+/* Balanced 2-Column Connection Grid */
 .plc-conn-grid {
   display: grid;
-  grid-template-columns: 1.35fr 1fr;
+  grid-template-columns: 1.18fr 1fr;
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
+  flex: 1;
+}
+.plc-conn-right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 .plc-conn-card {
-  padding: 18px 20px !important;
+  padding: 20px 22px !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 45, 92, 0.08) !important;
+  box-shadow: 0 4px 16px rgba(15, 45, 92, 0.05) !important;
 }
-@media (max-width: 860px) {
-  .plc-conn-grid {
+.plc-conn-summary-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+/* Custom Pill Toggle Switch */
+.plc-switch-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f2d5c;
+  user-select: none;
+}
+.plc-switch-toggle input {
+  display: none;
+}
+.plc-switch-track {
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  transition: background 0.18s ease;
+}
+.plc-switch-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  transition: transform 0.18s ease;
+}
+.plc-switch-toggle input:checked + .plc-switch-track {
+  background: #1b8ff5;
+}
+.plc-switch-toggle input:checked + .plc-switch-track .plc-switch-thumb {
+  transform: translateX(16px);
+}
+
+/* Quick 1-Click IP Presets */
+.plc-preset-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+.plc-preset-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #64748b;
+}
+.plc-preset-chip {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.plc-preset-chip:hover {
+  border-color: #1b8ff5;
+  color: #1b8ff5;
+}
+.plc-preset-chip.active {
+  background: #eff6ff;
+  border-color: #1b8ff5;
+  color: #0f2d5c;
+  font-weight: 700;
+}
+
+/* Diagnostics 2-Tile Grid */
+.plc-diag-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.plc-diag-tile {
+  padding: 12px 14px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+.plc-diag-tile.ok {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+.plc-diag-tile.warn {
+  background: #fff7ed;
+  border-color: #fed7aa;
+}
+.plc-diag-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.plc-diag-tile strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f2d5c;
+}
+.plc-diag-tile.ok strong {
+  color: #15803d;
+}
+.plc-diag-tile.warn strong {
+  color: #c2410c;
+}
+.plc-diag-tile small {
+  font-size: 11px;
+  color: #64748b;
+}
+
+/* I/O KPI 4-Tile Strip */
+.plc-io-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.plc-io-kpi {
+  padding: 12px 10px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+}
+.plc-io-kpi-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.plc-io-kpi.kpi-di .plc-io-kpi-tag { background: #dcfce7; color: #15803d; }
+.plc-io-kpi.kpi-ai .plc-io-kpi-tag { background: #dbeafe; color: #1d4ed8; }
+.plc-io-kpi.kpi-do .plc-io-kpi-tag { background: #ffedd5; color: #c2410c; }
+.plc-io-kpi.kpi-ao .plc-io-kpi-tag { background: #f3e8ff; color: #7e22ce; }
+.plc-io-kpi strong {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0f2d5c;
+  line-height: 1.1;
+}
+.plc-io-kpi small {
+  font-size: 11px;
+  color: #64748b;
+}
+
+/* Quick Nav Buttons */
+.plc-conn-quick-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.plc-qnav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 14px;
+  border-radius: 11px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f2d5c;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.plc-qnav-btn:hover {
+  border-color: #1b8ff5;
+  color: #1b8ff5;
+  background: #f8fbff;
+}
+.plc-qnav-btn.primary {
+  background: linear-gradient(135deg, #0f2d5c, #1b8ff5);
+  border-color: transparent;
+  color: #ffffff;
+}
+.plc-qnav-btn.primary:hover {
+  box-shadow: 0 6px 16px rgba(27, 143, 245, 0.25);
+  color: #ffffff;
+}
+
+/* ===== Upgraded Full-Height Monitor I/O Workspace ===== */
+.plc-main-stage .testio-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.testio-workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 14px;
+  align-items: stretch;
+}
+.testio-workspace .testio-grid-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 45, 92, 0.08);
+  box-shadow: 0 4px 16px rgba(15, 45, 92, 0.05);
+}
+.testio-grid-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.testio-grid-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #eff6ff, #dbeafe);
+  color: #1b8ff5;
+  display: grid;
+  place-items: center;
+}
+.testio-grid-sub {
+  display: block;
+  font-size: 11.5px;
+  color: #64748b;
+  margin-top: 1px;
+}
+.testio-grid-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.testio-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+.testio-stat-pill.has-on {
+  background: #ecfdf5;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+.testio-stat-pill.is-live {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+.testio-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+.testio-stat-pill.is-live .testio-live-dot {
+  background: #1b8ff5;
+  box-shadow: 0 0 8px #1b8ff5;
+}
+
+/* Rich Tactile Bit LED Tiles */
+.testio-workspace .testio-bit-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.testio-workspace .testio-bit-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 92px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.testio-workspace .testio-bit-tile.is-mapped {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+.testio-workspace .testio-bit-tile:hover {
+  transform: translateY(-2px);
+  border-color: #1b8ff5;
+  box-shadow: 0 6px 16px rgba(27, 143, 245, 0.12);
+}
+.testio-workspace .testio-bit-tile.is-on {
+  background: linear-gradient(145deg, #ecfdf5 0%, #d1fae5 100%);
+  border-color: #10b981;
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.18);
+}
+.testio-workspace .testio-bit-tile.is-on.fam-y {
+  background: linear-gradient(145deg, #fff7ed 0%, #ffedd5 100%);
+  border-color: #fb9020;
+  box-shadow: 0 6px 18px rgba(251, 144, 32, 0.18);
+}
+.testio-bit-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.testio-bit-led {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.2);
+}
+.testio-bit-led.on {
+  background: #10b981;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.85);
+}
+.fam-y .testio-bit-led.on {
+  background: #fb9020;
+  box-shadow: 0 0 10px rgba(251, 144, 32, 0.85);
+}
+.testio-bit-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #475569;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.testio-workspace .testio-bit-tile:not(.is-mapped) .testio-bit-tag {
+  color: #94a3b8;
+  font-weight: 500;
+}
+.testio-word-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: #1d4ed8;
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Right Side Vertical Monitor Log Console */
+.testio-log-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 45, 92, 0.08);
+  box-shadow: 0 4px 16px rgba(15, 45, 92, 0.05);
+  overflow: hidden;
+}
+.testio-log-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+.testio-log-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.testio-log-clear:hover {
+  color: #ef4444;
+  border-color: #fecaca;
+}
+.testio-log-feed {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.testio-log-empty-box {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 20px 14px;
+  color: #64748b;
+}
+.testio-log-empty-box svg {
+  color: #1b8ff5;
+  opacity: 0.7;
+}
+.testio-log-empty-box strong {
+  font-size: 13px;
+  color: #0f2d5c;
+}
+.testio-log-empty-box p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.testio-log-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+.testio-log-row.ok {
+  background: #f0fdf4;
+  border-color: #dcfce7;
+}
+.testio-log-row.err {
+  background: #fef2f2;
+  border-color: #fee2e2;
+}
+.testio-log-row.ok .testio-log-ico { color: #16a34a; margin-top: 1px; }
+.testio-log-row.err .testio-log-ico { color: #dc2626; margin-top: 1px; }
+.testio-log-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.testio-log-msg {
+  color: #0f2d5c;
+  font-weight: 600;
+  word-break: break-word;
+}
+.testio-log-ts {
+  font-size: 10.5px;
+  color: #64748b;
+}
+
+@media (max-width: 1020px) {
+  .plc-conn-grid,
+  .testio-workspace {
     grid-template-columns: 1fr;
+  }
+  .plc-main-stage .testio-wrap {
+    overflow-y: auto;
+  }
+  .testio-workspace .testio-bit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

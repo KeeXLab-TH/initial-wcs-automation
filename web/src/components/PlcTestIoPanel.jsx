@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Zap,
   RefreshCw,
@@ -8,6 +8,8 @@ import {
   Terminal,
   CheckCircle2,
   AlertTriangle,
+  Activity,
+  Trash2,
 } from 'lucide-react';
 
 import { getGatewayEndpoint } from '../plcConfig.js';
@@ -21,7 +23,13 @@ const DEVICE_FAMILIES = [
   { id: 'C', label: 'C · Counter', sub: 'CS Bit + CN Val', mode: 'counter', radix: 10 },
 ];
 
-export default function PlcTestIoPanel({ plc, localIp, gatewayUrl }) {
+export default function PlcTestIoPanel({
+  plc,
+  localIp,
+  gatewayUrl,
+  ioMappings = [],
+  activeTest = null,
+}) {
   const [family, setFamily] = useState('Y');
   const [headInput, setHeadInput] = useState('0');
   const [count, setCount] = useState(16);
@@ -47,8 +55,23 @@ export default function PlcTestIoPanel({ plc, localIp, gatewayUrl }) {
 
   const pushLog = useCallback((ok, text) => {
     const ts = new Date().toLocaleTimeString('th-TH', { hour12: false });
-    setLogs((prev) => [{ id: Date.now() + Math.random(), ts, ok, text }, ...prev].slice(0, 6));
+    setLogs((prev) => [{ id: Date.now() + Math.random(), ts, ok, text }, ...prev].slice(0, 24));
   }, []);
+
+  // Index mapped Festo tag names by normalized PLC address (e.g. "Y0" -> "มอเตอร์สายพานเดินหน้า")
+  const mappedByAddr = useMemo(() => {
+    const map = {};
+    for (const m of ioMappings || []) {
+      const k = String(m.plcAddress || '').trim().toUpperCase();
+      if (k) map[k] = m;
+    }
+    return map;
+  }, [ioMappings]);
+
+  const activeOnCount = useMemo(() => {
+    if (activeDef.mode === 'word') return primaryVals.filter((v) => Number(v) !== 0).length;
+    return primaryVals.filter((v) => Number(v) === 1).length;
+  }, [primaryVals, activeDef.mode]);
 
   const readNow = useCallback(
     async (silent = false) => {
@@ -307,155 +330,204 @@ export default function PlcTestIoPanel({ plc, localIp, gatewayUrl }) {
         </div>
       )}
 
-      {/* Interactive Live Grid */}
-      <div className="testio-grid-card">
-        <div className="testio-grid-head">
-          <strong>
-            ตารางทดสอบ {activeDef.label} · PLC {plc?.ip}:{plc?.port}
-          </strong>
-          <span>
-            {activeDef.mode === 'bit'
-              ? 'คลิกที่ช่องเพื่อ Force สลับ 0 ↔ 1 ไปยัง FX5U ทันที'
-              : activeDef.mode === 'word'
-              ? 'พิมพ์ตัวเลข 16-bit (-32768..32767) แล้วกด Write เพื่อส่งค่าเข้า Register'
-              : 'กดปุ่ม Contact (TS/CS) เพื่อ Force Bit หรือกรอกตัวเลข Current Value (TN/CN) แล้วกด Set'}
-          </span>
-        </div>
-
-        {/* Bit Matrix: X, Y, M */}
-        {activeDef.mode === 'bit' && (
-          <div className="testio-bit-grid">
-            {Array.from({ length: count }).map((_, i) => {
-              const addr = formatAddr(family, i);
-              const val = primaryVals[i];
-              const isOn = val === 1;
-              return (
-                <button
-                  key={addr}
-                  type="button"
-                  className={`testio-bit-tile ${isOn ? 'is-on' : ''} fam-${family.toLowerCase()}`}
-                  onClick={() => forceWrite(addr, isOn ? 0 : 1)}
-                  title={`คลิกเพื่อ Force ${addr} เป็น ${isOn ? '0 (OFF)' : '1 (ON)'}`}
-                >
-                  <span className="testio-bit-addr mono">{addr}</span>
-                  <span className="testio-bit-state mono">
-                    {val === undefined ? '—' : isOn ? 'ON (1)' : 'OFF (0)'}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Word Grid: D */}
-        {activeDef.mode === 'word' && (
-          <div className="testio-word-grid">
-            {Array.from({ length: count }).map((_, i) => {
-              const addr = formatAddr('D', i);
-              const val = primaryVals[i];
-              const draftVal = wordDrafts[addr] ?? (val !== undefined ? String(val) : '0');
-              return (
-                <div key={addr} className="testio-word-card">
-                  <div className="testio-word-top">
-                    <span className="testio-word-addr mono">{addr}</span>
-                    <span className="testio-word-live mono">
-                      {val === undefined
-                        ? '—'
-                        : `${val} (0x${(val & 0xffff).toString(16).toUpperCase().padStart(4, '0')})`}
-                    </span>
-                  </div>
-                  <div className="testio-word-edit">
-                    <input
-                      type="number"
-                      className="mono"
-                      value={draftVal}
-                      onChange={(e) =>
-                        setWordDrafts((prev) => ({ ...prev, [addr]: e.target.value }))
-                      }
-                    />
-                    <button
-                      type="button"
-                      onClick={() => forceWrite(addr, Number(draftVal))}
-                    >
-                      Write
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Dual Timer (T: TS + TN) & Counter (C: CS + CN) Grid */}
-        {(activeDef.mode === 'timer' || activeDef.mode === 'counter') && (
-          <div className="testio-word-grid">
-            {Array.from({ length: count }).map((_, i) => {
-              const bitPrefix = family === 'T' ? 'TS' : 'CS';
-              const wordPrefix = family === 'T' ? 'TN' : 'CN';
-              const label = `${family}${parsedHead + i}`;
-              const bitAddr = `${bitPrefix}${parsedHead + i}`;
-              const wordAddr = `${wordPrefix}${parsedHead + i}`;
-              const bitVal = primaryVals[i];
-              const wordVal = secondaryVals[i];
-              const isOn = bitVal === 1;
-              const draftVal = wordDrafts[wordAddr] ?? (wordVal !== undefined ? String(wordVal) : '0');
-              return (
-                <div key={label} className={`testio-word-card ${isOn ? 'tc-active' : ''}`}>
-                  <div className="testio-word-top">
-                    <span className="testio-word-addr mono">{label}</span>
-                    <button
-                      type="button"
-                      className={`testio-tc-bit mono ${isOn ? 'on' : ''}`}
-                      onClick={() => forceWrite(bitAddr, isOn ? 0 : 1)}
-                      title={`Force ${bitAddr} (Contact)`}
-                    >
-                      {bitAddr}: {bitVal === undefined ? '—' : isOn ? 'ON' : 'OFF'}
-                    </button>
-                  </div>
-                  <div className="testio-word-edit">
-                    <span className="testio-tc-tag mono">{wordPrefix}</span>
-                    <input
-                      type="number"
-                      className="mono"
-                      value={draftVal}
-                      onChange={(e) =>
-                        setWordDrafts((prev) => ({ ...prev, [wordAddr]: e.target.value }))
-                      }
-                    />
-                    <button
-                      type="button"
-                      onClick={() => forceWrite(wordAddr, Number(draftVal))}
-                    >
-                      Set
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Live SLMP Transaction Log Strip */}
-      <div className="testio-log-bar">
-        <div className="testio-log-title">
-          <Terminal size={13} />
-          <span>SLMP 3E Log</span>
-        </div>
-        <div className="testio-log-items">
-          {logs.length === 0 ? (
-            <span className="testio-log-empty">
-              กด &ldquo;อ่านค่าตอนนี้&rdquo; หรือคลิกช่อง I/O เพื่อทดสอบอ่าน/Force ค่ากับ FX5U ({plc?.ip}:{plc?.port})
-            </span>
-          ) : (
-            logs.slice(0, 3).map((l) => (
-              <span key={l.id} className={`testio-log-chip mono ${l.ok ? 'ok' : 'err'}`}>
-                {l.ok ? <CheckCircle2 size={11} /> : <AlertTriangle size={11} />}
-                <span>[{l.ts}] {l.text}</span>
+      {/* Main Workspace Split: Full-Height I/O Matrix + Live Monitor Log Console */}
+      <div className="testio-workspace">
+        <div className="testio-grid-card">
+          <div className="testio-grid-head">
+            <div className="testio-grid-title-wrap">
+              <span className="testio-grid-ico">
+                <Activity size={15} />
               </span>
-            ))
+              <div>
+                <strong>
+                  Monitor I/O · {activeDef.label}
+                </strong>
+                <span className="testio-grid-sub mono">
+                  {plc?.model || 'PLC'} · {plc?.ip}:{plc?.port}
+                </span>
+              </div>
+            </div>
+            <div className="testio-grid-stats">
+              <span className={`testio-stat-pill ${activeOnCount > 0 ? 'has-on' : ''}`}>
+                ON: <strong className="mono">{activeOnCount}/{count}</strong>
+              </span>
+              <span className={`testio-stat-pill ${autoPoll ? 'is-live' : ''}`}>
+                <span className="testio-live-dot" />
+                <span>{autoPoll ? 'LIVE AUTO READ' : activeTest?.status === 'ready' ? 'READY' : 'STANDBY'}</span>
+              </span>
+            </div>
+          </div>
+
+          {/* Bit Matrix: X, Y, M */}
+          {activeDef.mode === 'bit' && (
+            <div className="testio-bit-grid">
+              {Array.from({ length: count }).map((_, i) => {
+                const addr = formatAddr(family, i);
+                const val = primaryVals[i];
+                const isOn = val === 1;
+                const mapped = mappedByAddr[addr];
+                return (
+                  <button
+                    key={addr}
+                    type="button"
+                    className={`testio-bit-tile ${isOn ? 'is-on' : ''} ${mapped ? 'is-mapped' : ''} fam-${family.toLowerCase()}`}
+                    onClick={() => forceWrite(addr, isOn ? 0 : 1)}
+                    title={
+                      mapped
+                        ? `${addr} · ${mapped.nameTh} — คลิกเพื่อ Force สลับ 0 ↔ 1`
+                        : `คลิกเพื่อ Force ${addr} เป็น ${isOn ? '0 (OFF)' : '1 (ON)'}`
+                    }
+                  >
+                    <div className="testio-bit-top">
+                      <span className="testio-bit-addr mono">{addr}</span>
+                      <span className={`testio-bit-led ${isOn ? 'on' : ''}`} />
+                    </div>
+                    <span className="testio-bit-tag">
+                      {mapped ? mapped.nameTh : 'ว่าง · กดเพื่อ Force'}
+                    </span>
+                    <span className="testio-bit-state mono">
+                      {val === undefined ? 'รออ่านค่า' : isOn ? 'ON (1)' : 'OFF (0)'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Word Grid: D */}
+          {activeDef.mode === 'word' && (
+            <div className="testio-word-grid">
+              {Array.from({ length: count }).map((_, i) => {
+                const addr = formatAddr('D', i);
+                const val = primaryVals[i];
+                const mapped = mappedByAddr[addr];
+                const draftVal = wordDrafts[addr] ?? (val !== undefined ? String(val) : '0');
+                return (
+                  <div key={addr} className={`testio-word-card ${mapped ? 'is-mapped' : ''}`}>
+                    <div className="testio-word-top">
+                      <span className="testio-word-addr mono">{addr}</span>
+                      <span className="testio-word-live mono">
+                        {val === undefined
+                          ? '—'
+                          : `${val} (0x${(val & 0xffff).toString(16).toUpperCase().padStart(4, '0')})`}
+                      </span>
+                    </div>
+                    {mapped && <div className="testio-word-tag">{mapped.nameTh}</div>}
+                    <div className="testio-word-edit">
+                      <input
+                        type="number"
+                        className="mono"
+                        value={draftVal}
+                        onChange={(e) =>
+                          setWordDrafts((prev) => ({ ...prev, [addr]: e.target.value }))
+                        }
+                      />
+                      <button
+                        type="button"
+                        onClick={() => forceWrite(addr, Number(draftVal))}
+                      >
+                        Write
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Dual Timer (T: TS + TN) & Counter (C: CS + CN) Grid */}
+          {(activeDef.mode === 'timer' || activeDef.mode === 'counter') && (
+            <div className="testio-word-grid">
+              {Array.from({ length: count }).map((_, i) => {
+                const bitPrefix = family === 'T' ? 'TS' : 'CS';
+                const wordPrefix = family === 'T' ? 'TN' : 'CN';
+                const label = `${family}${parsedHead + i}`;
+                const bitAddr = `${bitPrefix}${parsedHead + i}`;
+                const wordAddr = `${wordPrefix}${parsedHead + i}`;
+                const bitVal = primaryVals[i];
+                const wordVal = secondaryVals[i];
+                const isOn = bitVal === 1;
+                const draftVal = wordDrafts[wordAddr] ?? (wordVal !== undefined ? String(wordVal) : '0');
+                return (
+                  <div key={label} className={`testio-word-card ${isOn ? 'tc-active' : ''}`}>
+                    <div className="testio-word-top">
+                      <span className="testio-word-addr mono">{label}</span>
+                      <button
+                        type="button"
+                        className={`testio-tc-bit mono ${isOn ? 'on' : ''}`}
+                        onClick={() => forceWrite(bitAddr, isOn ? 0 : 1)}
+                        title={`Force ${bitAddr} (Contact)`}
+                      >
+                        {bitAddr}: {bitVal === undefined ? '—' : isOn ? 'ON' : 'OFF'}
+                      </button>
+                    </div>
+                    <div className="testio-word-edit">
+                      <span className="testio-tc-tag mono">{wordPrefix}</span>
+                      <input
+                        type="number"
+                        className="mono"
+                        value={draftVal}
+                        onChange={(e) =>
+                          setWordDrafts((prev) => ({ ...prev, [wordAddr]: e.target.value }))
+                        }
+                      />
+                      <button
+                        type="button"
+                        onClick={() => forceWrite(wordAddr, Number(draftVal))}
+                      >
+                        Set
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
+
+        {/* Right Side Vertical Monitor Log Console */}
+        <aside className="testio-log-panel">
+          <div className="testio-log-panel-head">
+            <div className="testio-log-title">
+              <Terminal size={14} />
+              <span>SLMP Monitor Log</span>
+            </div>
+            {logs.length > 0 && (
+              <button
+                type="button"
+                className="testio-log-clear"
+                onClick={() => setLogs([])}
+                title="ล้างประวัติ Log"
+              >
+                <Trash2 size={12} />
+                <span>ล้าง</span>
+              </button>
+            )}
+          </div>
+          <div className="testio-log-feed">
+            {logs.length === 0 ? (
+              <div className="testio-log-empty-box">
+                <Activity size={22} />
+                <strong>พร้อมมอนิเตอร์สัญญาณสด</strong>
+                <p>
+                  กด <b>&ldquo;อ่านค่าตอนนี้&rdquo;</b> หรือเปิด <b>&ldquo;Auto Read สด&rdquo;</b> เพื่อดูสถานะ I/O ของ {plc?.ip}:{plc?.port} แบบเรียลไทม์
+                </p>
+              </div>
+            ) : (
+              logs.map((l) => (
+                <div key={l.id} className={`testio-log-row ${l.ok ? 'ok' : 'err'}`}>
+                  <span className="testio-log-ico">
+                    {l.ok ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />}
+                  </span>
+                  <div className="testio-log-body">
+                    <span className="testio-log-msg">{l.text}</span>
+                    <span className="testio-log-ts mono">{l.ts}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </aside>
       </div>
     </div>
   );

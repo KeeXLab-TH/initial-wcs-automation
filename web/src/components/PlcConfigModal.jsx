@@ -23,6 +23,8 @@ import {
   Activity,
   ArrowLeft,
   ChevronRight,
+  Globe,
+  HardDrive,
 } from 'lucide-react';
 import {
   PLC_VENDORS,
@@ -1077,15 +1079,73 @@ export default function PlcConfigModal({
                   </div>
                 )}
 
+                {/* Top Industrial Connection Hero & Live Topology Strip */}
+                {activePlc && (
+                  <section className="plc-conn-hero">
+                    <div className="plc-conn-hero-left">
+                      <div className="plc-conn-hero-emblem">
+                        <Cpu size={22} />
+                      </div>
+                      <div>
+                        <div className="plc-conn-hero-title">
+                          <h3>{activePlc.name}</h3>
+                          <span className={`plc-conn-live-pill st-${activeTest?.status || 'offline'}`}>
+                            <span className="plc-conn-live-dot" />
+                            <span>
+                              {activeTest?.status === 'ready'
+                                ? activeTest?.latencyMs != null
+                                  ? `ONLINE · ${activeTest.latencyMs} ms`
+                                  : 'ONLINE'
+                                : activeTest?.status === 'testing'
+                                ? 'CHECKING...'
+                                : 'OFFLINE'}
+                            </span>
+                          </span>
+                        </div>
+                        <p className="plc-conn-hero-sub mono">
+                          {activePlc.model} · {activePlc.ip}:{activePlc.port} · Scan {activePlc.scanMs} ms
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Visual 3-Node Live Network Topology */}
+                    <div className="plc-conn-topo">
+                      <div className="plc-topo-node ok">
+                        <Globe size={14} />
+                        <span>Web Studio</span>
+                      </div>
+                      <span className={`plc-topo-link ${gwAppOnline ? 'ok' : 'warn'}`} />
+                      <div className={`plc-topo-node ${gwAppOnline ? 'ok' : 'warn'}`}>
+                        <Server size={14} />
+                        <span>Gateway .exe</span>
+                      </div>
+                      <span className={`plc-topo-link ${activeTest?.status === 'ready' ? 'ok' : 'idle'}`} />
+                      <div className={`plc-topo-node ${activeTest?.status === 'ready' ? 'ok' : 'idle'}`}>
+                        <HardDrive size={14} />
+                        <span className="mono">{activePlc.ip}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="plc-conn-hero-test"
+                      onClick={() => handleTestBridge(activePlc)}
+                    >
+                      {activeTest?.status === 'ready' ? <Wifi size={15} /> : <WifiOff size={15} />}
+                      <span>ทดสอบเชื่อมต่อ</span>
+                    </button>
+                  </section>
+                )}
+
                 <div className="plc-conn-grid">
                   {activePlc && (
                     <section className="plc-rail-card plc-conn-card">
                       <div className="plc-rail-head">
                         <span className="plc-rail-title">
-                          <Sliders size={14} />
-                          <span>การเชื่อมต่อ PLC</span>
+                          <Sliders size={15} />
+                          <span>การตั้งค่าการเชื่อมต่อ PLC</span>
                         </span>
-                        <label className="plc-enable-toggle">
+                        <label className="plc-switch-toggle">
                           <input
                             type="checkbox"
                             checked={activePlc.enabled}
@@ -1093,8 +1153,30 @@ export default function PlcConfigModal({
                               handleUpdatePlc(activePlc.id, { enabled: e.target.checked })
                             }
                           />
+                          <span className="plc-switch-track">
+                            <span className="plc-switch-thumb" />
+                          </span>
                           <span>{activePlc.enabled ? 'เปิดใช้งาน' : 'ปิดชั่วคราว'}</span>
                         </label>
+                      </div>
+
+                      {/* Quick 1-Click IP Presets */}
+                      <div className="plc-preset-row">
+                        <span className="plc-preset-lbl">ตั้งค่าด่วน:</span>
+                        <button
+                          type="button"
+                          className={`plc-preset-chip ${activePlc.ip === '127.0.0.10' ? 'active' : ''}`}
+                          onClick={() => handleUpdatePlc(activePlc.id, { ip: '127.0.0.10', port: 5010 })}
+                        >
+                          SoftPLC (127.0.0.10:5010)
+                        </button>
+                        <button
+                          type="button"
+                          className={`plc-preset-chip ${activePlc.ip === '192.168.3.10' ? 'active' : ''}`}
+                          onClick={() => handleUpdatePlc(activePlc.id, { ip: '192.168.3.10', port: 5010 })}
+                        >
+                          FX5U LAN (192.168.3.10:5010)
+                        </button>
                       </div>
 
                       <div className="plc-rail-form">
@@ -1221,75 +1303,134 @@ export default function PlcConfigModal({
                         )}
 
                         <div className="plc-addr-hint-compact mono">
-                          รูปแบบ: {activeVendor.addressHint}
+                          รูปแบบ Address ที่รองรับ: {activeVendor.addressHint}
                         </div>
                       </div>
                     </section>
                   )}
 
-                  {/* PC Ethernet NIC & Gateway Runtime Status Card */}
-                  <section className="plc-rail-card plc-conn-card">
-                    <div className="plc-rail-head">
-                      <span className="plc-rail-title">
-                        <Network size={14} />
-                        <span>การ์ดแลนเครื่องนี้ &amp; Gateway</span>
-                      </span>
-                      <button
-                        type="button"
-                        className="plc-nic-refresh"
-                        onClick={fetchLocalAdapters}
-                        title="สแกน IP การ์ดแลนใหม่"
-                      >
-                        <RefreshCw size={12} className={netLoading ? 'spin' : ''} />
-                      </button>
-                    </div>
+                  {/* Right Column: PC Network Diagnostics + I/O Summary & Quick Navigation */}
+                  <div className="plc-conn-right-col">
+                    <section className="plc-rail-card plc-conn-card">
+                      <div className="plc-rail-head">
+                        <span className="plc-rail-title">
+                          <Network size={15} />
+                          <span>การ์ดแลนเครื่องนี้ &amp; Gateway</span>
+                        </span>
+                        <button
+                          type="button"
+                          className="plc-nic-refresh"
+                          onClick={fetchLocalAdapters}
+                          title="สแกน IP การ์ดแลนใหม่"
+                        >
+                          <RefreshCw size={12} className={netLoading ? 'spin' : ''} />
+                        </button>
+                      </div>
 
-                    <div className="plc-rail-form">
-                      <label className="plc-field">
-                        <span>เลือกการ์ดแลนที่ใช้เชื่อมต่อ PLC</span>
-                        {netAdapters.length > 0 ? (
-                          <select
-                            className="plc-bridge-input mono"
-                            value={activeLocalIp}
-                            onChange={(e) => {
-                              const found = netAdapters.find((a) => a.address === e.target.value);
-                              setDraft((prev) => ({
-                                ...prev,
-                                localIp: e.target.value,
-                                localAdapter: found?.name || prev.localAdapter,
-                              }));
-                            }}
-                          >
-                            {netAdapters.map((a) => (
-                              <option key={`${a.name}_${a.address}`} value={a.address}>
-                                {a.name} · {a.address}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <div className="plc-nic-static mono">Ethernet · {activeLocalIp}</div>
-                        )}
-                      </label>
+                      <div className="plc-rail-form">
+                        <label className="plc-field">
+                          <span>เลือกการ์ดแลนที่ใช้เชื่อมต่อ PLC</span>
+                          {netAdapters.length > 0 ? (
+                            <select
+                              className="plc-bridge-input mono"
+                              value={activeLocalIp}
+                              onChange={(e) => {
+                                const found = netAdapters.find((a) => a.address === e.target.value);
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  localIp: e.target.value,
+                                  localAdapter: found?.name || prev.localAdapter,
+                                }));
+                              }}
+                            >
+                              {netAdapters.map((a) => (
+                                <option key={`${a.name}_${a.address}`} value={a.address}>
+                                  {a.name} · {a.address}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <div className="plc-nic-static mono">Ethernet · {activeLocalIp}</div>
+                          )}
+                        </label>
 
-                      <div className={`plc-subnet-badge ${sameSubnet ? 'ok' : 'warn'}`}>
-                        <span className="plc-subnet-dot" />
-                        <span>
-                          {sameSubnet
-                            ? `วง LAN เดียวกับ ${activePlc?.ip} · พร้อมเชื่อมต่อ`
-                            : `คนละวง LAN กับ ${activePlc?.ip} (ใช้ได้ปกติหากเชื่อมผ่าน SoftPLC 127.0.0.x)`}
+                        <div className="plc-diag-grid">
+                          <div className={`plc-diag-tile ${gwAppOnline ? 'ok' : 'warn'}`}>
+                            <span className="plc-diag-lbl">Gateway Runtime</span>
+                            <strong>{gwAppOnline ? 'ออนไลน์ · ซิงก์สด' : 'ยังไม่เปิด .exe'}</strong>
+                            <small className="mono">127.0.0.1:18800</small>
+                          </div>
+                          <div className={`plc-diag-tile ${sameSubnet || activePlc?.ip?.startsWith('127.') ? 'ok' : 'warn'}`}>
+                            <span className="plc-diag-lbl">เครือข่ายปลายทาง</span>
+                            <strong>
+                              {activePlc?.ip?.startsWith('127.')
+                                ? 'SoftPLC Loopback'
+                                : sameSubnet
+                                ? 'วง LAN เดียวกัน'
+                                : 'คนละวง LAN'}
+                            </strong>
+                            <small className="mono">{activePlc?.ip}:{activePlc?.port}</small>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+
+                    <section className="plc-rail-card plc-conn-card plc-conn-summary-card">
+                      <div className="plc-rail-head">
+                        <span className="plc-rail-title">
+                          <ListChecks size={15} />
+                          <span>สรุปจุด I/O ที่ผูกกับ PLC ตัวนี้</span>
+                        </span>
+                        <span className="plc-col-count mono">
+                          {inputMappings.length + outputMappings.length} จุด
                         </span>
                       </div>
 
-                      <div className={`plc-subnet-badge ${gwAppOnline ? 'ok' : 'warn'}`}>
-                        <span className="plc-subnet-dot" />
-                        <span>
-                          {gwAppOnline
-                            ? 'Initial Gateways .exe กำลังทำงานและซิงก์ข้อมูลสดอยู่'
-                            : 'ยังไม่ได้เปิด Initial Gateways .exe บนเครื่องนี้'}
-                        </span>
+                      <div className="plc-io-kpi-grid">
+                        <div className="plc-io-kpi kpi-di">
+                          <span className="plc-io-kpi-tag">DI</span>
+                          <strong>{inputMappings.filter((m) => m.signalType === 'DI').length}</strong>
+                          <small>Digital In</small>
+                        </div>
+                        <div className="plc-io-kpi kpi-ai">
+                          <span className="plc-io-kpi-tag">AI</span>
+                          <strong>{inputMappings.filter((m) => m.signalType === 'AI').length}</strong>
+                          <small>Analog In</small>
+                        </div>
+                        <div className="plc-io-kpi kpi-do">
+                          <span className="plc-io-kpi-tag">DO</span>
+                          <strong>{outputMappings.filter((m) => m.signalType === 'DO').length}</strong>
+                          <small>Digital Out</small>
+                        </div>
+                        <div className="plc-io-kpi kpi-ao">
+                          <span className="plc-io-kpi-tag">AO</span>
+                          <strong>{outputMappings.filter((m) => m.signalType === 'AO').length}</strong>
+                          <small>Analog Out</small>
+                        </div>
                       </div>
-                    </div>
-                  </section>
+
+                      <div className="plc-conn-quick-nav">
+                        <button
+                          type="button"
+                          className="plc-qnav-btn primary"
+                          onClick={() => setStudioTab('mapping')}
+                        >
+                          <ListChecks size={14} />
+                          <span>ไปหน้า I/O Mapping</span>
+                          <ChevronRight size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="plc-qnav-btn"
+                          onClick={() => setStudioTab('testio')}
+                        >
+                          <Activity size={14} />
+                          <span>เปิด Monitor I/O</span>
+                          <ChevronRight size={14} />
+                        </button>
+                      </div>
+                    </section>
+                  </div>
                 </div>
               </div>
             ) : studioTab === 'testio' ? (
@@ -1297,6 +1438,8 @@ export default function PlcConfigModal({
                 plc={activePlc}
                 localIp={activeLocalIp}
                 gatewayUrl={draft.gatewayUrl}
+                ioMappings={[...inputMappings, ...outputMappings]}
+                activeTest={activeTest}
               />
             ) : (
               <PlcWiringBoard
